@@ -163,13 +163,23 @@ sesiones:
       - {texto: "minimapper", url: "https://emilioocelotl.github.io/minimapper/"}
       - {texto: "control", url: "https://emilioocelotl.github.io/minimapper/control/"}
   - n: 11
-    titulo: "Geometría que minimapper no da"
-    tool: "TouchDesigner · Kantan Mapper"
+    titulo: "Sonido, dos pantallas y el sistema del proyecto"
+    tool: "Strudel · minimapper · control"
     desc:
-      - "Mapeo sobre geometría compleja"
-      - "Máscaras y curvas bezier"
-      - "Varias superficies en un mismo proyecto"
-      - "Comparación explícita con minimapper: qué gana y qué cuesta"
+      - "Recarga forzada de minimapper y control. Chrome: Ctrl+Shift+R en Windows, Cmd+Shift+R en Mac. Safari: Cmd+Option+R"
+      - "Strudel: sonido escrito con código, en el navegador, sin instalar nada"
+      - {texto: "Probar y modificar el ejemplo principal", url: "https://strudel.cc/workshop/getting-started/"}
+      - {texto: "Tutorial de primeros sonidos", url: "https://strudel.cc/workshop/first-sounds/"}
+      - "Strudel y minimapper todavía no se conectan: suenan lado a lado, cada uno en su ventana"
+      - "minimapper en dos pantallas: control en la laptop, salida en el proyector"
+      - "Nuevo en control: mover vértices, escenas y reproducción en bucle. En la salida, doble clic para pantalla completa"
+      - "Práctica: dibujar dos quads y dos escenas en minimapper, cerrarlo, abrir la salida en el proyector y calibrar desde control"
+      - "Cada página en su ventana, no en pestañas. Primero pantalla completa, después calibrar"
+      - "Proyecto final: entrada → proceso → salida. Qué sensor y qué ve, a qué parámetro va, de golpe o en cuántos segundos, qué superficies y escenas, qué sonido"
+      - "Escribir en Brightspace: lo que su sistema necesita y minimapper todavía no da"
+      - {texto: "minimapper", url: "https://emilioocelotl.github.io/minimapper/"}
+      - {texto: "salida", url: "https://emilioocelotl.github.io/minimapper/?salida"}
+      - {texto: "control", url: "https://emilioocelotl.github.io/minimapper/control/"}
   - n: 12
     titulo: "Que reaccione a alguien"
     tool: "TouchDesigner · cámara"
