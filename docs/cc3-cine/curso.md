@@ -179,19 +179,16 @@ sesiones:
       - {texto: "lecturas.pde", url: "https://github.com/EmilioOcelotl/centro-2027-I/blob/main/cc3-cine/sesion11/lecturas/lecturas.pde"}
       - {texto: "analisis.pde", url: "https://github.com/EmilioOcelotl/centro-2027-I/blob/main/cc3-cine/sesion11/analisis/analisis.pde"}
   - n: 13
-    titulo: "Animación: formas sinusoidales y ruido"
-    tool: "Processing"
-    desc:
-      - "Ejemplo de formas sinusoidales: seno y coseno para dibujar y mover formas"
-      - "Introducción al ruido"
-      - "Diferencia entre ruido y azar"
-      - "Espacios de sampleo"
-      - "Detalle de ruido y semilla"
-  - n: 14
-    titulo: "Asesoría"
+    titulo: "Planeación del proyecto final"
     tool: ""
     desc:
-      - "Revisión de ejercicios con ruido"
+      - "Primera sesión con los dos grupos juntos después del desfase."
+      - "Planeación del proyecto final."
+  - n: 14
+    titulo: "Strudel e Hydra"
+    tool: "Strudel · Hydra"
+    desc:
+      - "Cómo vincular Strudel e Hydra: que el sonido y la imagen salgan del mismo código."
       - "Avances del trabajo final"
   - n: 15
     titulo: "Animación: sonido y análisis de audio"
