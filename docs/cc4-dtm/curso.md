@@ -162,12 +162,10 @@ sesiones:
       - {texto: "Página: arma el diagrama, la lista y los pines de tu proyecto", url: "alimentacion/"}
       - {texto: "Ficha del módulo TP4056 con boost", url: "https://uelectronics.com/producto/tp4056-con-boost-step-up-cargador-de-baterias-li-ion-li-po/"}
   - n: 12
-    titulo: "Dashboard y definición del proyecto final"
-    tool: "HTML · JavaScript"
+    titulo: "Asesoría"
+    tool: ""
     desc:
-      - "Demostraciones de los resultados"
-      - "Reflexión técnica: el problema del cuello de botella (complejidad, viabilidad y tiempo)"
-      - "Plan técnico del proyecto final compartido: componentes, flujo de datos y alimentación"
+      - "Asesoría por proyecto"
   - n: 13
     titulo: "Asesoría: primera iteración"
     tool: ""
