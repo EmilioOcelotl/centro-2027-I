@@ -170,20 +170,15 @@ sesiones:
       - {texto: "lecturas.pde", url: "https://github.com/EmilioOcelotl/centro-2027-I/blob/main/cc3-ai/sesion12/lecturas/lecturas.pde"}
       - {texto: "analisis.pde", url: "https://github.com/EmilioOcelotl/centro-2027-I/blob/main/cc3-ai/sesion12/analisis/analisis.pde"}
   - n: 13
-    titulo: "Audioreactividad, partículas, muestras y filtros"
-    tool: "Processing · Sound · Strudel"
+    titulo: "Ideas del proyecto final"
+    tool: "Zoom"
     desc:
-      - "Audioreactividad: lo que leímos en la S12 ahora mueve algo. Detección de golpes con BeatDetector."
-      - "Sistemas de partículas: muchos objetos de la misma clase. Regresa la programación orientada a objetos."
-      - "Ruido para mover las partículas: diferencia entre ruido y azar, espacios de sampleo, detalle y semilla."
-      - "Strudel con muestras propias: cargar sonidos personalizados."
-      - "Procesamiento de una imagen como filtro: recorrer los pixeles y cambiarlos, como en la S4."
-      - "Ondas visuales con trigonometría: seno y coseno para dibujar y mover formas."
+      - "Sesión en línea."
+      - "Arrancamos con las ideas del proyecto final."
   - n: 14
     titulo: "Asesoría"
     tool: ""
     desc:
-      - "Revisión de ejercicios con ruido"
       - "Avances del trabajo final"
   - n: 15
     titulo: "Asesoría"
