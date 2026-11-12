@@ -9,7 +9,7 @@
 #    I1 (1–8)  Mapear     — minimapper: el ciclo completo con una herramienta
 #                           que corre en cualquier navegador, sin cuenta ni
 #                           licencia ni instalación.
-#    I2 (9–16) Resolver   — TouchDesigner entra POR DEMANDA. En la sesión 9
+#    I2 (9–14) Resolver   — TouchDesigner entra POR DEMANDA. En la sesión 9
 #                           cada equipo nombra el aspecto que su proyecto
 #                           necesita y minimapper no da; ESO fija el orden y
 #                           el contenido de las sesiones 10 a 13.
@@ -40,7 +40,7 @@ calendario:
   inicio: 2026-08-03                # primer día del semestre: la 1ª sesión es el
                                     # primer viernes a partir de esta fecha
   dias: [viernes]                   # [lunes, miercoles] si son dos por semana
-  festivos: []                      # sin festivos en viernes este semestre
+  festivos: [2026-10-23]            # no hubo clase; el programa se recorre una semana
   descansos:
     - {de: 2026-10-05, a: 2026-10-09, etiqueta: "Receso"}
 
@@ -48,10 +48,10 @@ calendario:
 estructura:
   iteraciones:
     - {nombre: "Mapear",   sesiones: [1, 8],  nota: "Un ciclo completo con minimapper: síntesis visual, fuentes, superficie, montaje y proyección."}
-    - {nombre: "Afinar", sesiones: [9, 16], nota: "Soluciones específicas: cada equipo nombra su aspecto no resuelto y de ahí sale el contenido."}
+    - {nombre: "Afinar", sesiones: [9, 14], nota: "Soluciones específicas: cada equipo nombra su aspecto no resuelto y de ahí sale el contenido."}
   entregas:                         # caen en una sesión y cierran la iteración
     - {sesion: 8,  etiqueta: "Proyección parcial", peso: 30}
-    - {sesion: 16, etiqueta: "Proyección final",   peso: 40}
+    - {sesion: 14, etiqueta: "Proyección final",   peso: 40}
   continuas:                        # se califican sin fecha fija
     - {etiqueta: "Bitácora y ejercicios", peso: 30}
 
@@ -161,7 +161,6 @@ sesiones:
       - "En Hydra: () => sensor.cercania"
       - "Concepto importante: pantalla de control y pantalla de proyección"
       - {texto: "minimapper", url: "https://emilioocelotl.github.io/minimapper/"}
-      - {texto: "control", url: "https://emilioocelotl.github.io/minimapper/control/"}
   - n: 11
     titulo: "Sonido, dos pantallas y el sistema del proyecto"
     tool: "Strudel · minimapper · control"
@@ -179,36 +178,22 @@ sesiones:
       - "Escribir en Brightspace: lo que su sistema necesita y minimapper todavía no da"
       - {texto: "minimapper", url: "https://emilioocelotl.github.io/minimapper/"}
       - {texto: "salida", url: "https://emilioocelotl.github.io/minimapper/?salida"}
-      - {texto: "control", url: "https://emilioocelotl.github.io/minimapper/control/"}
   - n: 12
-    titulo: "Que reaccione a alguien"
-    tool: "TouchDesigner · cámara"
+    titulo: "minimapper en dos ventanas"
+    tool: "minimapper"
     desc:
-      - "Cámara y detección de persona con Mediapipe"
-      - "CHOPs de control: filtros, lag y suavizado"
-      - "Alternativa según lo pedido en la sesión 9: análisis de audio con Audio Device In y CHOP to TOP"
+      - "Recarga forzada de minimapper. Chrome: Ctrl+Shift+R en Windows, Cmd+Shift+R en Mac. Safari: Cmd+Option+R"
+      - "Nueva versión: control ya no es una página aparte. Todo sale de minimapper, en modo edición, como siempre"
+      - "Presentar abre la salida en otra ventana para llevarla al proyector. La salida sigue al editor"
+      - "Pestaña de interacción en el panel: el mouse o la cámara como entrada"
+      - "Dos salidas: dos ventanas distintas, una en cada proyector, y cada quad elige qué parte de la textura muestra"
+      - {texto: "minimapper", url: "https://emilioocelotl.github.io/minimapper/"}
   - n: 13
-    titulo: "Sistemas"
-    tool: "TouchDesigner"
+    titulo: "Planeación de la proyección final"
+    tool: "minimapper"
     desc:
-      - "Sistemas de partículas e instancing"
-      - "Retroalimentación de imagen"
-      - "Sesión ya mixta: cada equipo en su técnica, con asesoría"
+      - "Planeación de la proyección final del 20 de noviembre"
   - n: 14
-    titulo: "Integración y decisión de herramienta"
-    tool: "La que elija cada equipo"
-    desc:
-      - "minimapper, TouchDesigner o una combinación de ambos"
-      - "Se ataca el mayor riesgo técnico de cada proyecto"
-      - "Integración de imagen, sonido e interacción"
-  - n: 15
-    titulo: "Ensayo general"
-    tool: "En sitio"
-    desc:
-      - "Montaje completo en el espacio de proyección: objeto y superficie"
-      - "Luz, sonido, cableado y tiempos"
-      - "Ensayo de la presentación"
-  - n: 16
     titulo: "Proyección final"
     tool: ""
     desc:
