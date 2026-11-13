@@ -192,7 +192,16 @@ sesiones:
     titulo: "Planeación de la proyección final"
     tool: "minimapper"
     desc:
-      - "Planeación de la proyección final del 20 de noviembre"
+      - "Recarga forzada de minimapper. Chrome: Ctrl+Shift+R en Windows, Cmd+Shift+R en Mac. Safari: Cmd+Option+R"
+      - "Planeación de la proyección final del 20 de noviembre: el sistema de cada equipo, de la entrada a la salida, armado en minimapper"
+      - "Nueva versión: en la pestaña de interacción, una tarjeta por equipo con las fuentes que usa, sus lecturas en vivo y una receta para armarlo. Los proyectos sin interacción también tienen la suya"
+      - "Fuentes: la cámara lee también dónde está la cara (cara_x) y cuánto se mueve la imagen (movimiento). El mic lee el volumen"
+      - "Rampa: un quad con señal sube y baja en los segundos que le pongas. En Hydra: () => rampa('cercania', 3)"
+      - "Escena por señal: cuando una lectura pasa el umbral, cambia a la siguiente escena"
+      - "Sonido: pistas desde un archivo o un enlace, con el volumen ligado a una señal. Suenan desde la ventana del editor: ahí se conectan las bocinas"
+      - "Actividad: elegir su equipo, seguir la receta con su material y guardar la sesión para el 20"
+      - "Escribir en Brightspace: el nombre breve del equipo y lo que falta para el 20 (audio, video, materiales, montaje)"
+      - {texto: "minimapper con las tarjetas de los equipos", url: "https://emilioocelotl.github.io/minimapper/?equipos=lab-cct"}
   - n: 14
     titulo: "Proyección final"
     tool: ""
