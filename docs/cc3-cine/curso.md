@@ -185,19 +185,28 @@ sesiones:
       - "Primera sesión con los dos grupos juntos después del desfase."
       - "Planeación del proyecto final."
   - n: 14
-    titulo: "Strudel e Hydra"
-    tool: "Strudel · Hydra"
+    titulo: "Strudel e Hydra, y una página en GitHub Pages"
+    tool: "Strudel · Hydra · GitHub Pages"
     desc:
-      - "Cómo vincular Strudel e Hydra: que el sonido y la imagen salgan del mismo código."
-      - "Avances del trabajo final"
+      - "Que el sonido y la imagen salgan del mismo código."
+      - "Primero el prompt y el pseudocódigo: arranque, puente, sonido, imagen y un solo reloj."
+      - "Strudel en Hydra: el mismo patrón toca las notas y mueve la imagen con P()."
+      - "El camino inverso, Hydra en Strudel, con initHydra y H()."
+      - "El mismo código como página: un index.html que se abre con doble clic."
+      - "Subir la página a GitHub Pages para que se pueda consultar."
+      - {texto: "Prompt, pseudocódigo y pasos para Pages", url: "https://github.com/EmilioOcelotl/centro-2027-I/tree/main/cc3-cine/sesion14"}
+      - {texto: "Referencia: Hydra en Strudel", url: "https://strudel.cc/learn/hydra/"}
+      - {texto: "Referencia: GitHub Pages", url: "https://docs.github.com/es/pages/getting-started-with-github-pages/creating-a-github-pages-site"}
+    codigo:
+      - {texto: "strudel-en-hydra.js", url: "https://github.com/EmilioOcelotl/centro-2027-I/blob/main/cc3-cine/sesion14/strudel-en-hydra.js"}
+      - {texto: "index.html", url: "https://github.com/EmilioOcelotl/centro-2027-I/blob/main/cc3-cine/sesion14/pagina/index.html"}
+      - {texto: "hydra-en-strudel.js", url: "https://github.com/EmilioOcelotl/centro-2027-I/blob/main/cc3-cine/sesion14/hydra-en-strudel.js"}
   - n: 15
-    titulo: "Animación: sonido y análisis de audio"
-    tool: "Processing · sound"
+    titulo: "Asesorías de cierre"
+    tool: ""
     desc:
-      - "Ondas y codificación digital del sonido (sound file y audio sample)"
-      - "Generación de audio: osciladores y ruido"
-      - "Modificación de audio: efectos y filtros"
-      - "Análisis de audio: FFT y amplitud"
+      - "Asesorías y preparación del trabajo final"
+      - "Revisamos los códigos y las páginas que están preparando"
   - n: 16
     titulo: "Entrega final"
     tool: ""

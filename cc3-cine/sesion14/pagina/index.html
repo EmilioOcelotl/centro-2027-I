@@ -1,0 +1,76 @@
+<!doctype html>
+<!--
+  Sesión 14 · Strudel en Hydra, como página — Código Creativo 3 · Cine
+
+  Es el mismo código que strudel-en-hydra.js, fuera del editor. Para cambiar
+  la pieza sólo hay que tocar lo que está dentro de pieza(), más abajo.
+
+  Probarla en la computadora: doble clic en este archivo. Se abre en el
+  navegador y funciona con internet (las librerías vienen de un CDN).
+
+  Subirla a GitHub Pages:
+    1. github.com → New repository. Público, con cualquier nombre.
+    2. Add file → Upload files → arrastrar este index.html → Commit changes.
+    3. Settings → Pages → Branch: main, carpeta / (root) → Save.
+    4. En un minuto queda en https://<usuario>.github.io/<repositorio>/
+-->
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Strudel en Hydra</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    #iniciar {
+      position: fixed; inset: 0; margin: auto; width: 12rem; height: 3.5rem;
+      font: 1.2rem monospace; color: #fff; background: #000;
+      border: 1px solid #fff; cursor: pointer;
+    }
+    #iniciar:hover { background: #fff; color: #000; }
+  </style>
+</head>
+<body>
+  <canvas id="lienzo"></canvas>
+  <button id="iniciar">Iniciar</button>
+
+  <script src="https://cdn.jsdelivr.net/npm/hydra-synth@1.4.0/dist/hydra-synth.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/atfornes/Hydra-strudel-extension@1/hydra-strudel.js"></script>
+  <script>
+    // ── ARRANQUE · no hace falta tocarlo ───────────────────────────────
+
+    const lienzo = document.getElementById('lienzo')
+    lienzo.width = window.innerWidth
+    lienzo.height = window.innerHeight
+    const hydra = new Hydra({ canvas: lienzo, detectAudio: false })
+    window.addEventListener('resize', () => hydra.setResolution(window.innerWidth, window.innerHeight))
+
+    // El sonido sólo puede empezar después de un clic.
+    document.getElementById('iniciar').addEventListener('click', async (e) => {
+      e.target.textContent = 'Cargando…'
+      await initHydraStrudel()
+      e.target.remove()
+      pieza()
+    })
+
+
+    // ── LA PIEZA · lo mismo que en el editor, sin las dos líneas de arranque ──
+
+    function pieza() {
+      figura = "48 51 55 [58 62]*2".slow(2)
+      golpe = "1.4 1 1.2 1"
+
+      stack(
+        note(figura).s("triangle").gain(0.6),
+        s("bd ~ sd ~").bank("RolandTR909"),
+        s("hh*8").bank("RolandTR909").gain(0.4),
+      ).play()
+
+      osc(P(figura), 0.05, 1.2)
+        .kaleid(4)
+        .scale(P(golpe))
+        .out()
+    }
+  </script>
+</body>
+</html>
