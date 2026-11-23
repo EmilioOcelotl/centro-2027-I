@@ -1,0 +1,475 @@
+"""
+fritz.py — diagramas de conexión en modo prototipo, con el aspecto de Tinkercad.
+
+Toma los dibujos de protoboard de la biblioteca de Fritzing (Nano, servo,
+protoboard, capacitor...), los acomoda, dibuja las piezas que no están en la
+biblioteca (módulos genéricos) y traza los cables de pin a pin.
+
+Unidad de trabajo: 1 = 0.01 pulgadas (el paso de la protoboard es 10).
+Las posiciones de los pines se piden a Inkscape (--query-all) una sola vez
+por archivo y se convierten a las coordenadas del viewBox de cada pieza.
+
+Uso: cada proyecto tiene su diagrama.py, que importa este módulo, arma un
+Diagrama y llama a guardar("diagrama").
+"""
+
+import math
+import re
+import subprocess
+from functools import lru_cache
+from pathlib import Path
+
+PARTES = Path("/usr/share/fritzing/parts/svg/core/breadboard")
+FUENTE = "OCRA, 'OCR A', 'OCR A Std', monospace"
+
+# ── utilidades de svg ────────────────────────────────────────────────────────
+
+_UNIDADES = {"in": 96.0, "mm": 96 / 25.4, "cm": 96 / 2.54, "pt": 96 / 72, "px": 1.0, "": 1.0}
+
+
+def _medida(valor):
+    m = re.match(r"\s*([0-9.]+)\s*([a-z]*)", valor)
+    return float(m.group(1)), m.group(2)
+
+
+@lru_cache(maxsize=None)
+def _leer(archivo):
+    texto = Path(archivo).read_text(encoding="utf-8")
+    raiz = re.search(r"<svg\b[^>]*>", texto, re.S).group(0)
+    attr = lambda a: (re.search(r'\b' + a + r'="([^"]*)"', raiz) or [None, None])[1]
+    vb = [float(v) for v in re.split(r"[ ,]+", attr("viewBox").strip())]
+    ancho, unidad = _medida(attr("width"))
+    return texto, raiz, vb, ancho, unidad
+
+
+@lru_cache(maxsize=None)
+def _consultar(archivo):
+    """Posición de cada elemento con id, en coordenadas del viewBox."""
+    _, _, vb, ancho, unidad = _leer(archivo)
+    px = ancho * _UNIDADES[unidad]
+    k = vb[2] / px
+    salida = subprocess.run(["inkscape", "--query-all", str(archivo)],
+                            capture_output=True, text=True).stdout
+    cajas = {}
+    for linea in salida.splitlines():
+        partes = linea.split(",")
+        if len(partes) == 5:
+            x, y, w, h = (float(v) * k for v in partes[1:])
+            cajas[partes[0]] = (x + vb[0], y + vb[1], w, h)
+    return cajas
+
+
+_contador = [0]
+
+
+def _incrustar(archivo, reemplazos=()):
+    """El svg de la pieza como <svg> anidado, con ids prefijados.
+    reemplazos: pares (viejo, nuevo) de texto, para cambiar colores."""
+    texto, raiz, vb, _, _ = _leer(archivo)
+    for viejo, nuevo in reemplazos:
+        texto = texto.replace(viejo, nuevo)
+    _contador[0] += 1
+    p = f"p{_contador[0]}_"
+    cuerpo = texto[texto.index(raiz) + len(raiz):texto.rindex("</svg>")]
+    cuerpo = re.sub(r"<metadata\b.*?</metadata>", "", cuerpo, flags=re.S)
+    cuerpo = re.sub(r"<sodipodi:namedview\b.*?(/>|</sodipodi:namedview>)", "", cuerpo, flags=re.S)
+    cuerpo = re.sub(r'\bid="([^"]*)"', lambda m: f'id="{p}{m.group(1)}"', cuerpo)
+    cuerpo = re.sub(r"url\(\s*#([^)\s]*)\s*\)", lambda m: f"url(#{p}{m.group(1)})", cuerpo)
+    cuerpo = re.sub(r'href="#([^"]*)"', lambda m: f'href="#{p}{m.group(1)}"', cuerpo)
+    espacios = " ".join(re.findall(r'xmlns:[a-zA-Z0-9]+="[^"]*"', raiz))
+    vbs = " ".join(f"{v:g}" for v in vb)
+    return (f'<svg {espacios} x="{vb[0]:g}" y="{vb[1]:g}" width="{vb[2]:g}" height="{vb[3]:g}" '
+            f'viewBox="{vbs}" overflow="visible">{cuerpo}</svg>')
+
+
+# ── piezas ───────────────────────────────────────────────────────────────────
+
+class Pieza:
+    """Una pieza colocada: origen (x, y), rotación en grados y escala."""
+
+    def __init__(self, nombre, x, y, rot=0, escala=1.0):
+        self.nombre, self.x, self.y, self.rot, self.escala = nombre, x, y, rot, escala
+        self.pines = {}          # nombre → (x, y) local
+
+    def a_global(self, lx, ly):
+        a = math.radians(self.rot)
+        sx, sy = lx * self.escala, ly * self.escala
+        return (self.x + sx * math.cos(a) - sy * math.sin(a),
+                self.y + sx * math.sin(a) + sy * math.cos(a))
+
+    def __getitem__(self, pin):
+        return self.a_global(*self.pines[pin])
+
+    def transform(self):
+        return f"translate({self.x:.2f} {self.y:.2f}) rotate({self.rot}) scale({self.escala:.5f})"
+
+    def svg(self):
+        raise NotImplementedError
+
+
+class Fritzing(Pieza):
+    """Pieza de la biblioteca de Fritzing.
+
+    pulgadas_por_unidad: cuánto mide una unidad del viewBox de ese archivo
+    (1/72 para los de Illustrator, 1/90 para los de Inkscape viejo, o lo que
+    diga width/viewBox cuando width viene en pulgadas).
+    pines: nombre → id del elemento en el svg (ej. "D9": "connector27pin").
+    """
+
+    def __init__(self, nombre, archivo, x, y, rot=0, pulgadas_por_unidad=None, pines=None, punto="centro",
+                 reemplazos=()):
+        self.archivo = PARTES / archivo
+        self.reemplazos = reemplazos
+        _, _, vb, ancho, unidad = _leer(self.archivo)
+        if pulgadas_por_unidad is None:
+            pulgadas_por_unidad = ancho / vb[2] if unidad == "in" else 1 / 72
+        super().__init__(nombre, x, y, rot, 100 * pulgadas_por_unidad)
+        cajas = _consultar(self.archivo)
+        self.vb = vb
+        for pin, svg_id in (pines or {}).items():
+            cx, cy, w, h = cajas[svg_id]
+            if punto == "derecha":
+                self.pines[pin] = (cx + w, cy + h / 2)
+            else:
+                self.pines[pin] = (cx + w / 2, cy + h / 2)
+
+    def svg(self):
+        return f'<g transform="{self.transform()}">{_incrustar(self.archivo, self.reemplazos)}</g>'
+
+
+class Protoboard(Fritzing):
+    """Media protoboard de Fritzing. Pines: '12A', '3W' (rieles W X abajo, Y Z arriba)."""
+
+    def __init__(self, x, y):
+        super().__init__("protoboard", "Half_breadboard56a.svg", x, y, pulgadas_por_unidad=1 / 90)
+        for svg_id, caja in _consultar(self.archivo).items():
+            m = re.fullmatch(r"pin(\d+)([A-JWXYZ])", svg_id)
+            if m:
+                cx, cy, w, h = caja
+                self.pines[m.group(1) + m.group(2)] = (cx + w / 2, cy + h / 2)
+
+    def svg(self):
+        base = super().svg()
+        # marcas de color en los rieles: W y Z son +, X y Y son −
+        marcas = []
+        for fila, color in (("Z", "#d22"), ("Y", "#2a5bd7"), ("X", "#2a5bd7"), ("W", "#d22")):
+            x0, y0 = self["3" + fila]
+            x1, _ = self["29" + fila]
+            dy = -6 if fila in "ZX" else 6
+            marcas.append(f'<line x1="{x0 - 8:.1f}" y1="{y0 + dy:.1f}" x2="{x1 + 8:.1f}" y2="{y0 + dy:.1f}" '
+                          f'stroke="{color}" stroke-width="0.9"/>')
+            signo = "+" if fila in "WZ" else "−"
+            marcas.append(_texto(x0 - 16, y0 + 3, signo, 9, color, "middle", peso="bold"))
+        return base + "".join(marcas)
+
+
+def nano(x, y, rot=90):
+    """Arduino Nano 3 de Fritzing. Con rot=90 queda acostado, USB a la izquierda."""
+    nombres = {
+        "TX": 16, "RX": 17, "GND1": 19, "D2": 20, "D3": 21, "D4": 22, "D5": 23, "D6": 24,
+        "D7": 25, "D8": 26, "D9": 27, "D10": 28, "D11": 29, "D12": 30, "VIN": 31, "GND": 32,
+        "5V": 34, "A7": 35, "A6": 36, "A5": 37, "A4": 38, "A3": 39, "A2": 40, "A1": 41,
+        "A0": 42, "AREF": 43, "3V3": 44, "D13": 45,
+    }
+    return Fritzing("nano", "Arduino Nano3_breadboard.svg", x, y, rot, 1 / 72,
+                    {k: f"connector{v}pin" for k, v in nombres.items()})
+
+
+SG90_AZUL = (
+    ('fill="#333333"', 'fill="#2a6fd6"'),            # frente
+    ('<polygon id="polygon15" ', '<polygon id="polygon15" fill="#174a9e" '),   # costado izquierdo
+    ('<polygon id="polygon25" ', '<polygon id="polygon25" fill="#174a9e" '),
+    ('fill="#666666"', 'fill="#1d58b8"'),            # costado derecho
+    ('fill="#999999"', 'fill="#6ea2ef"'),            # tapa y orejas
+    ('fill="#FFCC33"', 'fill="#ffffff"'),            # letrero
+    ('stroke="#000000"', 'stroke="#6b3e1f"'),        # cable café (GND)
+    ('stroke="#FFFF00"', 'stroke="#f08a1c"'),        # cable naranja (señal)
+)
+
+
+def servo(nombre, x, y, rot=0, colores=SG90_AZUL):
+    """Servo de Fritzing, en azul como el SG90. Pines al final de los cables: GND, V, SEÑAL."""
+    return Fritzing(nombre, "servo.svg", x, y, rot,
+                    pines={"GND": "connector0leg", "V": "connector1leg", "SEÑAL": "connector2leg"},
+                    punto="derecha", reemplazos=colores)
+
+
+class Capacitor(Fritzing):
+    """Electrolítico de Fritzing; las patas se dibujan hasta los agujeros."""
+
+    def __init__(self, x, y, pos, neg, etiqueta=""):
+        super().__init__("capacitor", "electrolytic_capacitor_220uF_35v_leg.svg", x, y,
+                         pines={"+": "connector1pin", "-": "connector0pin"})
+        self.destino = {"+": pos, "-": neg}
+        self.etiqueta = etiqueta
+
+    @staticmethod
+    def _camino(destino):
+        # el destino puede ser un punto o una lista de puntos (pata doblada)
+        return destino if isinstance(destino, list) else [destino]
+
+    def svg(self):
+        patas = "".join(_pata(self[p], *self._camino(self.destino[p])) for p in ("+", "-"))
+        x, y = self.a_global(self.vb[2] / 2, 0)
+        return patas + super().svg() + _texto(x, y - 4, self.etiqueta, 7, "#333", "middle")
+
+
+# ── piezas dibujadas (no están en la biblioteca) ─────────────────────────────
+
+def _texto(x, y, t, tam, color="#fff", ancla="start", rot=0, peso="normal", familia=FUENTE):
+    giro = f' transform="rotate({rot} {x:.1f} {y:.1f})"' if rot else ""
+    t = t.replace("&", "&amp;").replace("<", "&lt;")
+    return (f'<text x="{x:.1f}" y="{y:.1f}" font-family="{familia}" font-size="{tam}" '
+            f'fill="{color}" text-anchor="{ancla}" font-weight="{peso}"{giro}>{t}</text>')
+
+
+def _agujero(x, y, r=3.2):
+    return (f'<circle cx="{x}" cy="{y}" r="{r}" fill="#c9b37a" stroke="#8c7a45" stroke-width="0.6"/>'
+            f'<circle cx="{x}" cy="{y}" r="{r * 0.45}" fill="#333"/>')
+
+
+def _pata(*puntos):
+    d = " ".join(f"{x:.1f},{y:.1f}" for x, y in puntos)
+    return (f'<polyline points="{d}" fill="none" stroke="#8a8a8a" stroke-width="1.6" '
+            f'stroke-linecap="round" stroke-linejoin="round"/>')
+
+
+class Dibujada(Pieza):
+    def __init__(self, nombre, x, y, rot=0):
+        super().__init__(nombre, x, y, rot, 1.0)
+
+    def contenido(self):
+        raise NotImplementedError
+
+    def svg(self):
+        return f'<g transform="{self.transform()}">{self.contenido()}</g>'
+
+
+class TP4056Boost(Dibujada):
+    """Módulo TP4056 2A con boost 4.5–27 V (HW-357 V3.0), verde.
+    Como en el pinout del proveedor: OUT+, OUT−, IN+ e IN− a la izquierda;
+    BAT+ y BAT− a la derecha; micro USB a la izquierda. IN es otra entrada
+    de carga (4.5–8 V) y normalmente no se usa."""
+    W, H = 90, 128
+
+    def __init__(self, x, y, rot=0):
+        super().__init__("tp4056", x, y, rot)
+        self.pines = {"OUT+": (8, 9), "OUT-": (8, 36), "IN+": (8, 60), "IN-": (8, 119),
+                      "BAT+": (81, 70), "BAT-": (81, 106)}
+
+    def contenido(self):
+        W, H = self.W, self.H
+        verde, borde, pista = "#1e8a3d", "#13662b", "#2ea552"
+        s = [f'<rect x="0" y="0" width="{W}" height="{H}" rx="3" fill="{verde}" stroke="{borde}" stroke-width="1.2"/>',
+             # pistas
+             f'<path d="M16 9 H22 M16 36 H24 M16 60 H30 M73 70 H68 M73 106 H72 M30 78 H88 M2 78 H12" '
+             f'stroke="{pista}" stroke-width="2.2" fill="none"/>',
+             # bobina 4R7
+             '<rect x="47" y="3" width="36" height="25" rx="3" fill="#6b6b6b" stroke="#4a4a4a" stroke-width="0.8"/>',
+             '<rect x="50" y="6" width="30" height="19" rx="3" fill="#7d7d7d"/>',
+             _texto(65, 19, "4R7", 7, "#3a3a3a", "middle"),
+             # diodo
+             '<rect x="33" y="4" width="10" height="28" rx="1" fill="#1b1b1b"/>',
+             '<rect x="33" y="4" width="10" height="3" fill="#aaa"/>',
+             # potenciómetro de ajuste (step-up)
+             '<rect x="24" y="41" width="15" height="15" rx="1.5" fill="#e9dfc6" stroke="#b8ab8a" stroke-width="0.6"/>',
+             '<circle cx="31.5" cy="48.5" r="3.4" fill="#c89b3c"/>',
+             '<line x1="29.3" y1="48.5" x2="33.7" y2="48.5" stroke="#6b5420" stroke-width="0.9"/>',
+             # chip del boost y capacitores
+             '<rect x="61" y="39" width="12" height="7" fill="#1b1b1b"/>',
+             '<rect x="46" y="40" width="8" height="8" rx="1" fill="#b98a55"/>',
+             '<rect x="78" y="38" width="8" height="9" rx="1" fill="#b98a55"/>',
+             '<rect x="40" y="86" width="7" height="10" rx="1" fill="#b98a55"/>',
+             '<rect x="62" y="88" width="7" height="11" rx="1" fill="#b98a55"/>',
+             '<rect x="37" y="106" width="8" height="10" rx="1" fill="#b98a55"/>',
+             # leds: cargando y carga completa
+             '<rect x="58" y="62" width="4" height="7" fill="#f3d9d9" stroke="#c33" stroke-width="0.7"/>',
+             '<rect x="66" y="62" width="4" height="7" fill="#d9f3dc" stroke="#3a3" stroke-width="0.7"/>',
+             # TP4056 (SOP-8)
+             '<rect x="49" y="110" width="22" height="11" fill="#1b1b1b"/>']
+        for k in range(4):
+            s.append(f'<rect x="{51.5 + k * 5}" y="107" width="2" height="3" fill="#bbb"/>')
+            s.append(f'<rect x="{51.5 + k * 5}" y="121" width="2" height="3" fill="#bbb"/>')
+        # micro USB, abre hacia la izquierda
+        s += ['<rect x="9" y="84" width="22" height="20" rx="1.5" fill="#d3d6da" stroke="#8d939a" stroke-width="0.8"/>',
+              '<rect x="9" y="89" width="4" height="10" fill="#555"/>']
+        for pin, (px, py) in self.pines.items():
+            s.append(_agujero(px, py, 4))
+        s += [_texto(14, 12, "OUT+", 5.5), _texto(14, 39, "OUT−", 5.5),
+              _texto(14, 63, "IN+", 5.5), _texto(14, 122, "IN−", 5.5),
+              _texto(81, 61, "BAT+", 5.5, ancla="middle"), _texto(81, 97, "BAT−", 5.5, ancla="middle"),
+              _texto(33, 70, "HW-357", 5.5), _texto(33, 77, "V3.0", 5)]
+        return "".join(s)
+
+
+class LiPo(Dibujada):
+    """Batería LiPo de una celda. Cables en el lado derecho."""
+    def __init__(self, x, y, mah=1500, ancho=170, alto=110, rot=0, conector="derecha"):
+        super().__init__("lipo", x, y, rot)
+        self.mah, self.W, self.H, self.lado = mah, ancho, alto, conector
+        m = alto / 2
+        bx = self.W + 38 if conector == "derecha" else -38
+        self.pines = {"+": (bx, m - 12), "-": (bx, m + 12)}
+
+    def svg(self):
+        if self.lado == "derecha":
+            return super().svg()
+        # el dibujo en espejo, con el texto al derecho
+        return (f'<g transform="{self.transform()}"><g transform="translate({self.W} 0) scale(-1 1)">'
+                f'{self.contenido(textos=False)}</g>{self._textos()}</g>')
+
+    def _textos(self):
+        W, H = self.W, self.H
+        return (_texto(W / 2 + 6, H / 2 - 2, "LiPo 3.7 V", 12, "#222", "middle") +
+                _texto(W / 2 + 6, H / 2 + 14, f"{self.mah} mAh", 10, "#222", "middle"))
+
+    def contenido(self, textos=True):
+        W, H = self.W, self.H
+        return "".join([
+            '<defs><linearGradient id="lipo-g" x1="0" y1="0" x2="0" y2="1">'
+            '<stop offset="0" stop-color="#e4e7eb"/><stop offset="1" stop-color="#b9bec5"/></linearGradient></defs>',
+            f'<rect x="0" y="0" width="{W}" height="{H}" rx="7" fill="url(#lipo-g)" stroke="#8d939a" stroke-width="1.2"/>',
+            f'<rect x="{W - 4}" y="{H / 2 - 24}" width="14" height="48" fill="#2b8a3e" stroke="#1d5e2a" stroke-width="0.8"/>',
+            f'<rect x="14" y="{H / 2 - 24}" width="{W - 40}" height="48" rx="3" fill="#f3d23a"/>',
+            _texto(W / 2 - 6, H / 2 - 2, "LiPo 3.7 V", 12, "#222", "middle") if textos else "",
+            _texto(W / 2 - 6, H / 2 + 14, f"{self.mah} mAh", 10, "#222", "middle") if textos else "",
+            # cables cortos al conector JST
+            f'<path d="M{W + 10} {H / 2 - 8} H{W + 24}" stroke="#d22" stroke-width="3" fill="none"/>',
+            f'<path d="M{W + 10} {H / 2 + 8} H{W + 24}" stroke="#222" stroke-width="3" fill="none"/>',
+            f'<rect x="{W + 24}" y="{H / 2 - 20}" width="14" height="40" rx="2" fill="#f4f1e8" stroke="#aaa" stroke-width="0.8"/>',
+        ])
+
+
+class SEN0626(Dibujada):
+    """Sensor de gestos y rostros SEN0626 (DFRobot). Dibujo genérico, 42 × 32 mm."""
+    W, H = 165, 126
+
+    def __init__(self, x, y, rot=0):
+        super().__init__("sen0626", x, y, rot)
+        xs = [44, 64, 84, 104, 124]
+        self.pines = dict(zip(["D/T", "C/R", "GND", "VCC", "INT"], [(x0, 14) for x0 in xs]))
+
+    def contenido(self):
+        W, H = self.W, self.H
+        s = [f'<rect x="0" y="0" width="{W}" height="{H}" rx="6" fill="#26303b" stroke="#141a20" stroke-width="1.2"/>',
+             f'<circle cx="10" cy="{H - 10}" r="5" fill="#fff"/>', f'<circle cx="{W - 10}" cy="{H - 10}" r="5" fill="#fff"/>',
+             # cámara
+             f'<rect x="{W / 2 - 22}" y="44" width="44" height="44" rx="4" fill="#111"/>',
+             f'<circle cx="{W / 2}" cy="66" r="16" fill="#1d1d1d" stroke="#444" stroke-width="2"/>',
+             f'<circle cx="{W / 2}" cy="66" r="9" fill="#0b1a3a"/>',
+             f'<circle cx="{W / 2 - 3}" cy="63" r="2.5" fill="#6d8fd6" opacity="0.8"/>',
+             # interruptor I2C/UART, del lado I2C
+             f'<rect x="12" y="44" width="26" height="12" rx="2" fill="#ddd" stroke="#888" stroke-width="0.6"/>',
+             f'<rect x="13.5" y="45.5" width="11" height="9" rx="1" fill="#555"/>',
+             _texto(25, 66, "I2C|UART", 5.5, ancla="middle"),
+             # conector PH2.0
+             f'<rect x="{W - 34}" y="46" width="22" height="34" rx="2" fill="#f4f1e8" stroke="#aaa" stroke-width="0.8"/>',
+             _texto(W / 2, H - 10, "SEN0626", 9, ancla="middle")]
+        for nombre, (px, py) in self.pines.items():
+            s.append(_agujero(px, py, 4))
+            s.append(_texto(px, py + 15, nombre, 6, ancla="middle"))
+        return "".join(s)
+
+
+class Resistencia(Pieza):
+    """Resistencia de patas largas entre dos agujeros. Colores: lista de bandas."""
+
+    def __init__(self, a, b, bandas, centro=0.5, etiqueta=""):
+        super().__init__("resistencia", 0, 0)
+        self.a, self.b, self.bandas, self.centro, self.etiqueta = a, b, bandas, centro, etiqueta
+
+    def svg(self):
+        (ax, ay), (bx, by) = self.a, self.b
+        ang = math.degrees(math.atan2(by - ay, bx - ax))
+        largo = math.hypot(bx - ax, by - ay)
+        c = largo * self.centro
+        L = 30
+        cuerpo = [f'<line x1="0" y1="0" x2="{largo:.1f}" y2="0" stroke="#8a8a8a" stroke-width="1.6" stroke-linecap="round"/>',
+                  f'<rect x="{c - L / 2:.1f}" y="-4.2" width="{L}" height="8.4" rx="3.5" fill="#d9c08f" stroke="#a8915e" stroke-width="0.6"/>']
+        for i, color in enumerate(self.bandas):
+            bx0 = c - L / 2 + 6 + i * 5.2 + (3 if i == len(self.bandas) - 1 else 0)
+            cuerpo.append(f'<rect x="{bx0:.1f}" y="-4.2" width="2.6" height="8.4" fill="{color}"/>')
+        g = f'<g transform="translate({ax:.1f} {ay:.1f}) rotate({ang:.2f})">{"".join(cuerpo)}</g>'
+        if self.etiqueta:
+            px = ax + (bx - ax) * self.centro
+            py = ay + (by - ay) * self.centro
+            g += _texto(px, py - 7, self.etiqueta, 6.5, "#333", "middle")
+        return g
+
+
+# ── cables ───────────────────────────────────────────────────────────────────
+
+COLORES = {
+    "rojo": "#d42a2a", "negro": "#2b2b2b", "amarillo": "#f2c21b", "naranja": "#f07c1a",
+    "azul": "#2a63d4", "verde": "#2f9e44", "morado": "#8a4fc8", "blanco": "#f2f2f2", "cafe": "#6b3e1f",
+}
+
+
+class Cable:
+    def __init__(self, puntos, color, radio=5):
+        self.puntos, self.color, self.radio = puntos, COLORES.get(color, color), radio
+
+    def _camino(self):
+        p = self.puntos
+        d = f"M{p[0][0]:.1f} {p[0][1]:.1f}"
+        for i in range(1, len(p) - 1):
+            (x0, y0), (x1, y1), (x2, y2) = p[i - 1], p[i], p[i + 1]
+            l1 = math.hypot(x1 - x0, y1 - y0) or 1
+            l2 = math.hypot(x2 - x1, y2 - y1) or 1
+            r = min(self.radio, l1 / 2, l2 / 2)
+            a = (x1 - (x1 - x0) / l1 * r, y1 - (y1 - y0) / l1 * r)
+            b = (x1 + (x2 - x1) / l2 * r, y1 + (y2 - y1) / l2 * r)
+            d += f" L{a[0]:.1f} {a[1]:.1f} Q{x1:.1f} {y1:.1f} {b[0]:.1f} {b[1]:.1f}"
+        d += f" L{p[-1][0]:.1f} {p[-1][1]:.1f}"
+        return d
+
+    def svg(self):
+        d = self._camino()
+        borde = "#555" if self.color == COLORES["blanco"] else "rgba(0,0,0,0.45)"
+        extremos = "".join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.1" fill="#9a9a9a" stroke="#666" stroke-width="0.5"/>'
+                           for x, y in (self.puntos[0], self.puntos[-1]))
+        return (f'<path d="{d}" fill="none" stroke="{borde}" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>'
+                f'<path d="{d}" fill="none" stroke="{self.color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
+                f'<path d="{d}" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="0.9" stroke-linecap="round" '
+                f'transform="translate(-0.6 -0.6)"/>' + extremos)
+
+
+# ── diagrama ─────────────────────────────────────────────────────────────────
+
+class Diagrama:
+    def __init__(self, ancho, alto, titulo="", subtitulo=""):
+        self.ancho, self.alto = ancho, alto
+        self.titulo, self.subtitulo = titulo, subtitulo
+        self.piezas, self.cables, self.notas = [], [], []
+
+    def agregar(self, *piezas):
+        self.piezas += piezas
+        return piezas[0] if len(piezas) == 1 else piezas
+
+    def cable(self, color, *puntos, radio=5):
+        self.cables.append(Cable(list(puntos), color, radio))
+
+    def nota(self, x, y, texto, tam=8, color="#333", ancla="start", peso="normal"):
+        self.notas.append(_texto(x, y, texto, tam, color, ancla, peso=peso,
+                                 familia="'DejaVu Sans', Arial, sans-serif"))
+
+    def svg(self, escala=3):
+        piezas = "".join(p.svg() for p in self.piezas)
+        cables = "".join(c.svg() for c in self.cables)
+        cabeza = ""
+        if self.titulo:
+            cabeza += _texto(16, 26, self.titulo, 15, "#222", peso="bold", familia="'DejaVu Sans', Arial, sans-serif")
+        if self.subtitulo:
+            cabeza += _texto(16, 42, self.subtitulo, 8.5, "#555", familia="'DejaVu Sans', Arial, sans-serif")
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+                f'width="{self.ancho * escala}" height="{self.alto * escala}" viewBox="0 0 {self.ancho} {self.alto}">'
+                f'<rect width="100%" height="100%" fill="#ffffff"/>'
+                f'{cabeza}{piezas}{cables}{"".join(self.notas)}</svg>')
+
+    def guardar(self, base, escala=3):
+        base = Path(base)
+        base.with_suffix(".svg").write_text(self.svg(escala), encoding="utf-8")
+        subprocess.run(["inkscape", str(base.with_suffix(".svg")), "--export-type=png",
+                        f"--export-filename={base.with_suffix('.png')}", "--export-background=white"],
+                       check=True, capture_output=True)
+        return base.with_suffix(".svg"), base.with_suffix(".png")
