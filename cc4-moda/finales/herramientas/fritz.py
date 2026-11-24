@@ -197,8 +197,8 @@ def servo(nombre, x, y, rot=0, colores=SG90_AZUL):
 class Capacitor(Fritzing):
     """Electrolítico de Fritzing; las patas se dibujan hasta los agujeros."""
 
-    def __init__(self, x, y, pos, neg, etiqueta=""):
-        super().__init__("capacitor", "electrolytic_capacitor_220uF_35v_leg.svg", x, y,
+    def __init__(self, x, y, pos, neg, etiqueta="", rot=0):
+        super().__init__("capacitor", "electrolytic_capacitor_220uF_35v_leg.svg", x, y, rot,
                          pines={"+": "connector1pin", "-": "connector0pin"})
         self.destino = {"+": pos, "-": neg}
         self.etiqueta = etiqueta
@@ -211,7 +211,8 @@ class Capacitor(Fritzing):
     def svg(self):
         patas = "".join(_pata(self[p], *self._camino(self.destino[p])) for p in ("+", "-"))
         x, y = self.a_global(self.vb[2] / 2, 0)
-        return patas + super().svg() + _texto(x, y - 4, self.etiqueta, 7, "#333", "middle")
+        y += -4 if self.rot % 360 == 0 else 9
+        return patas + super().svg() + _texto(x, y, self.etiqueta, 7, "#333", "middle")
 
 
 # ── piezas dibujadas (no están en la biblioteca) ─────────────────────────────
@@ -371,6 +372,103 @@ class SEN0626(Dibujada):
         return "".join(s)
 
 
+class PCA9685(Dibujada):
+    """Módulo PCA9685, 16 canales PWM por I2C (0x40). Dibujo genérico con la
+    disposición del de Adafruit y sus clones:
+    - tiras de 6 pines a la izquierda y a la derecha: GND, OE, SCL, SDA, VCC, V+
+      (VCC alimenta el chip; V+ alimenta los servos);
+    - bornera arriba: V+ y GND de los servos;
+    - 16 salidas abajo, en grupos de 4; filas PWM, V+ y GND (GND hacia el borde).
+    Pines: "SDA", "VCC"... (izquierda), "SDA_d"... (derecha), "T+", "T-",
+    "PWM0", "V+0", "GND0"..."""
+    W, H = 246, 100
+    FILAS = ("GND", "OE", "SCL", "SDA", "VCC", "V+")
+
+    def __init__(self, x, y, rot=0):
+        super().__init__("pca9685", x, y, rot)
+        self.pines = {}
+        for k, nombre in enumerate(self.FILAS):
+            self.pines[nombre] = (10, 22 + k * 10)
+            self.pines[nombre + "_d"] = (self.W - 10, 22 + k * 10)
+        self.pines["T+"] = (113, 2)
+        self.pines["T-"] = (133, 2)
+        for c in range(16):
+            x0 = self._x_canal(c)
+            self.pines[f"PWM{c}"] = (x0, 64)
+            self.pines[f"V+{c}"] = (x0, 74)
+            self.pines[f"GND{c}"] = (x0, 84)
+
+    @staticmethod
+    def _x_canal(c):
+        return 42 + (c // 4) * 42 + (c % 4) * 10
+
+    def contenido(self):
+        W, H = self.W, self.H
+        azul, borde = "#1f4d96", "#163a73"
+        s = [f'<rect x="0" y="0" width="{W}" height="{H}" rx="4" fill="{azul}" stroke="{borde}" stroke-width="1.2"/>']
+        for cx, cy in ((6, 6), (W - 6, 6), (6, H - 6), (W - 6, H - 6)):
+            s.append(f'<circle cx="{cx}" cy="{cy}" r="3.2" fill="#fff" stroke="#c9b37a" stroke-width="1"/>')
+        # chip y componentes
+        s += ['<rect x="104" y="30" width="38" height="16" fill="#1b1b1b"/>',
+              _texto(123, 41, "PCA9685", 5.5, "#bbb", "middle"),
+              '<rect x="196" y="12" width="4" height="7" fill="#f3d9d9" stroke="#c33" stroke-width="0.7"/>']
+        for k in range(6):                                    # puentes de dirección A0–A5
+            s.append(f'<rect x="{150 + k * 7}" y="14" width="4" height="6" fill="#c9b37a"/>')
+        s.append(_texto(167, 28, "A0–A5", 5, ancla="middle"))
+        for g in range(4):                                    # resistencias en las salidas
+            s.append(f'<rect x="{self._x_canal(g * 4) - 4}" y="48" width="38" height="5" fill="#2b2b2b"/>')
+        # bornera de los servos
+        s += ['<rect x="103" y="-10" width="40" height="22" rx="1.5" fill="#1d6fb8" stroke="#124d82" stroke-width="0.8"/>']
+        for px in (113, 133):
+            s += [f'<circle cx="{px}" cy="2" r="5.5" fill="#d7dade" stroke="#888" stroke-width="0.7"/>',
+                  f'<line x1="{px - 3.5}" y1="2" x2="{px + 3.5}" y2="2" stroke="#666" stroke-width="1.2"/>']
+        s += [_texto(113, 22, "V+", 5.5, ancla="middle"), _texto(133, 22, "GND", 5.5, ancla="middle")]
+        # tiras de control
+        for lado, x0, ancla, dx in (("", 10, "start", 8), ("_d", W - 10, "end", -8)):
+            s.append(f'<rect x="{x0 - 5}" y="17" width="10" height="60" fill="#1b1b1b"/>')
+            for k, nombre in enumerate(self.FILAS):
+                y0 = 22 + k * 10
+                s.append(f'<rect x="{x0 - 1.6}" y="{y0 - 1.6}" width="3.2" height="3.2" fill="#d8c27a"/>')
+                s.append(_texto(x0 + dx, y0 + 2, nombre, 5.5, ancla=ancla))
+        # salidas
+        for g in range(4):
+            x0 = self._x_canal(g * 4)
+            s.append(f'<rect x="{x0 - 5}" y="59" width="40" height="30" fill="#1b1b1b"/>')
+        for c in range(16):
+            x0 = self._x_canal(c)
+            s.append(_texto(x0, 57, str(c), 5, ancla="middle"))
+            for y0 in (64, 74, 84):
+                s.append(f'<rect x="{x0 - 1.6}" y="{y0 - 1.6}" width="3.2" height="3.2" fill="#d8c27a"/>')
+        s += [_texto(8, 12, "16-CH 12-BIT PWM/SERVO DRIVER · I2C", 5.5),
+              _texto(W - 14, 95, "PWM · V+ · GND", 5, "#cfd8ea", "end")]
+        return "".join(s)
+
+    def enchufe(self, canal):
+        """Conector de servo puesto en un canal: marca qué cable va en cada fila."""
+        x, y = self.a_global(self._x_canal(canal), 64)
+        _, y2 = self.a_global(self._x_canal(canal), 84)
+        marcas = "".join(
+            f'<rect x="{x - 3.5:.1f}" y="{yy - 1:.1f}" width="7" height="2" fill="{c}"/>'
+            for yy, c in ((y, COLORES["naranja"]), ((y + y2) / 2, COLORES["rojo"]), (y2, COLORES["cafe"])))
+        return (f'<rect x="{x - 5.5:.1f}" y="{y - 6:.1f}" width="11" height="{y2 - y + 12:.1f}" rx="1.2" '
+                f'fill="#2a2a2a" stroke="#000" stroke-width="0.6"/>' + marcas)
+
+    def salida_enchufe(self, canal):
+        """Punto de donde sale la cinta del conector."""
+        return self.a_global(self._x_canal(canal), 90)
+
+
+class Enchufe(Pieza):
+    """Conector de servo en un canal del PCA9685 (para que se dibuje encima)."""
+
+    def __init__(self, pca, canal):
+        super().__init__("enchufe", 0, 0)
+        self.pca, self.canal = pca, canal
+
+    def svg(self):
+        return self.pca.enchufe(self.canal)
+
+
 class Resistencia(Pieza):
     """Resistencia de patas largas entre dos agujeros. Colores: lista de bandas."""
 
@@ -434,6 +532,57 @@ class Cable:
                 f'transform="translate(-0.6 -0.6)"/>' + extremos)
 
 
+def _desplazar(puntos, d):
+    """Línea paralela a un camino ortogonal, a distancia d (positivo = izquierda al avanzar)."""
+    def normal(a, b):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        l = math.hypot(dx, dy) or 1
+        return (dy / l, -dx / l)
+    salida = []
+    for k, p in enumerate(puntos):
+        if k == 0:
+            n = normal(puntos[0], puntos[1])
+        elif k == len(puntos) - 1:
+            n = normal(puntos[-2], puntos[-1])
+        else:
+            n1, n2 = normal(puntos[k - 1], p), normal(p, puntos[k + 1])
+            n = (n1[0] + n2[0], n1[1] + n2[1])
+        salida.append((p[0] + n[0] * d, p[1] + n[1] * d))
+    return salida
+
+
+class Cinta:
+    """Cable plano de servo: tres hilos paralelos (café, rojo, naranja).
+    camino: línea central; finales: un punto por hilo, en el mismo orden que colores."""
+
+    def __init__(self, camino, finales, colores=("naranja", "rojo", "cafe"), sep=3.2):
+        self.camino, self.finales, self.colores, self.sep = camino, finales, colores, sep
+
+    def svg(self):
+        n = len(self.colores)
+        partes = []
+        for k, color in enumerate(self.colores):
+            d = (k - (n - 1) / 2) * self.sep
+            puntos = _desplazar(self.camino, d) + [self.finales[k]]
+            c = Cable(puntos, color, radio=3)
+            dd = c._camino()
+            partes.append(f'<path d="{dd}" fill="none" stroke="rgba(0,0,0,0.4)" stroke-width="3.2" '
+                          f'stroke-linecap="round" stroke-linejoin="round"/>'
+                          f'<path d="{dd}" fill="none" stroke="{c.color}" stroke-width="2.4" '
+                          f'stroke-linecap="round" stroke-linejoin="round"/>')
+        return "".join(partes)
+
+
+class Union:
+    """Punto de soldadura donde se juntan cables."""
+
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+
+    def svg(self):
+        return f'<circle cx="{self.x:.1f}" cy="{self.y:.1f}" r="3" fill="#b9b9b9" stroke="#666" stroke-width="0.7"/>'
+
+
 # ── diagrama ─────────────────────────────────────────────────────────────────
 
 class Diagrama:
@@ -448,6 +597,12 @@ class Diagrama:
 
     def cable(self, color, *puntos, radio=5):
         self.cables.append(Cable(list(puntos), color, radio))
+
+    def cinta(self, camino, finales, **kw):
+        self.cables.append(Cinta(camino, finales, **kw))
+
+    def union(self, x, y):
+        self.cables.append(Union(x, y))
 
     def nota(self, x, y, texto, tam=8, color="#333", ancla="start", peso="normal"):
         self.notas.append(_texto(x, y, texto, tam, color, ancla, peso=peso,

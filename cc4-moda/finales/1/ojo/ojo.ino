@@ -1,4 +1,4 @@
-// Equipo 1 · ojo que sigue la cara
+// Equipo 1
 //
 // Arduino Nano + SEN0626 (I2C) + dos servos SG90.
 // El sensor da la posición de la cara (X y Y); cada eje se convierte en

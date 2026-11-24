@@ -1,5 +1,5 @@
 """
-Equipo 1 · ojo que sigue la cara.
+Equipo 1 · sensor SEN0626 y dos servos.
 
 Arduino Nano + sensor SEN0626 (I2C) + dos servos SG90 (X y Y),
 alimentados por una LiPo de 1500 mAh con el módulo TP4056 + boost a 5 V.
@@ -23,7 +23,7 @@ R47K = ["#f2c200", "#7b3fbf", "#d22", "#c9a227"]      # 4.7 kΩ: amarillo, viole
 SANS = "'DejaVu Sans', Arial, sans-serif"
 
 d = Diagrama(860, 700,
-             "Equipo 1 · ojo que sigue la cara",
+             "Equipo 1",
              "Arduino Nano · SEN0626 por I2C · 2 servos SG90 · LiPo 1500 mAh con TP4056 + boost (HW-357) a 5 V")
 
 # ── piezas ───────────────────────────────────────────────────────────────────

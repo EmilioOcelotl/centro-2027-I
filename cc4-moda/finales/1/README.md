@@ -1,4 +1,4 @@
-# Equipo 1 · ojo que sigue la cara
+# Equipo 1
 
 Un broche con un ojo que sigue la cara de quien está enfrente. El sensor
 SEN0626 da la posición de la cara y dos servos mueven el ojo: uno de izquierda
