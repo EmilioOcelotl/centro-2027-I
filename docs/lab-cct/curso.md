@@ -201,7 +201,7 @@ sesiones:
       - "Sonido: pistas desde un archivo o un enlace, con el volumen ligado a una señal. Suenan desde la ventana del editor: ahí se conectan las bocinas"
       - "Actividad: elegir su equipo, seguir la receta con su material y guardar la sesión para el 20"
       - "Escribir en Brightspace: el nombre breve del equipo y lo que falta para el 20 (audio, video, materiales, montaje)"
-      - {texto: "minimapper con las tarjetas de los equipos", url: "https://emilioocelotl.github.io/minimapper/?equipos=lab-cct"}
+      - {texto: "minimapper", url: "https://emilioocelotl.github.io/minimapper/"}
   - n: 14
     titulo: "Proyección final"
     tool: ""
