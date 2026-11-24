@@ -4,6 +4,7 @@
 
   Es el mismo código que strudel-en-hydra.js, fuera del editor. Para cambiar
   la pieza sólo hay que tocar lo que está dentro de pieza(), más abajo.
+  Lo de Hydra va con H. (H.osc, H.noise…) y audio.fft escucha a Strudel.
 
   Probarla en la computadora: doble clic en este archivo. Se abre en el
   navegador y funciona con internet (las librerías vienen de un CDN).
@@ -45,20 +46,60 @@
     const hydra = new Hydra({ canvas: lienzo, detectAudio: false })
     window.addEventListener('resize', () => hydra.setResolution(window.innerWidth, window.innerHeight))
 
+    // Guardar las funciones de Hydra antes de que Strudel pise los nombres.
+    // En la pieza, todo lo de Hydra va con H.: H.osc, H.noise, H.shape…
+    const H = { osc, noise, shape, src, solid, render }
+
+    // Todo lo que va a las bocinas pasa también por un analizador,
+    // para que la imagen oiga a Strudel sin micrófono.
+    const connectOriginal = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function (destino, ...resto) {
+      const r = connectOriginal.call(this, destino, ...resto)
+      if (destino instanceof AudioDestinationNode) {
+        const ctx = destino.context
+        if (!ctx._analizador) {
+          ctx._analizador = ctx.createAnalyser()
+          ctx._analizador.fftSize = 1024
+          ctx._analizador.smoothingTimeConstant = 0.6
+        }
+        connectOriginal.call(this, ctx._analizador)
+        window._analizador = ctx._analizador
+      }
+      return r
+    }
+
+    // audio.fft[0] graves … audio.fft[3] agudos, de 0 a 1. Se calcula en
+    // cada cuadro de Hydra (update).
+    const audio = { fft: [0, 0, 0, 0], cutoff: 0.35, ganancia: 1.0 }
+    const rangos = [[1, 3], [3, 13], [13, 85], [85, 340]]
+    const datos = new Uint8Array(512)
+    update = () => {
+      const an = window._analizador
+      if (!an) return
+      an.getByteFrequencyData(datos)
+      rangos.forEach(([i0, i1], k) => {
+        let suma = 0
+        for (let i = i0; i < i1; i++) suma += datos[i]
+        const crudo = suma / (i1 - i0) / 255
+        const v = Math.max(0, (crudo - audio.cutoff) / (1 - audio.cutoff)) * audio.ganancia
+        audio.fft[k] = audio.fft[k] * 0.5 + v * 0.5
+      })
+    }
+
     // El sonido sólo puede empezar después de un clic.
     document.getElementById('iniciar').addEventListener('click', async (e) => {
       e.target.textContent = 'Cargando…'
       await initHydraStrudel()
+      await samples('https://raw.githubusercontent.com/felixroos/dough-samples/main/tidal-drum-machines.json')
       e.target.remove()
       pieza()
     })
 
 
-    // ── LA PIEZA · lo mismo que en el editor, sin las dos líneas de arranque ──
+    // ── LA PIEZA · lo mismo que en el editor, sin el arranque ──────────
 
     function pieza() {
       figura = "48 51 55 [58 62]*2".slow(2)
-      golpe = "1.4 1 1.2 1"
 
       stack(
         note(figura).s("triangle").gain(0.6),
@@ -66,9 +107,11 @@
         s("hh*8").bank("RolandTR909").gain(0.4),
       ).play()
 
-      osc(P(figura), 0.05, 1.2)
+      H.osc(P(figura), 0.05, 1.2)
         .kaleid(4)
-        .scale(P(golpe))
+        .colorama(() => audio.fft[3] * 0.5)
+        .scale(() => 1 + audio.fft[0] * 1.5)
+        .rotate(({ time }) => time * 0.1)
         .out()
     }
   </script>

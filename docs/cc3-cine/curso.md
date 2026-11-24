@@ -190,7 +190,7 @@ sesiones:
     desc:
       - "Que el sonido y la imagen salgan del mismo código."
       - "Primero el prompt y el pseudocódigo: arranque, puente, sonido, imagen y un solo reloj."
-      - "Strudel en Hydra: el mismo patrón toca las notas y mueve la imagen con P()."
+      - "Strudel en Hydra: el mismo patrón toca las notas y mueve la imagen con P(), y la imagen escucha a Strudel por dentro con un analizador, sin micrófono."
       - "El camino inverso, Hydra en Strudel, con initHydra y H()."
       - "El mismo código como página: un index.html que se abre con doble clic."
       - "Subir la página a GitHub Pages para que se pueda consultar."

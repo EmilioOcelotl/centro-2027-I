@@ -18,7 +18,8 @@ corchetes se cambia por lo de cada proyecto.
 
 ```
 Entorno: el editor de Hydra (hydra.ojack.xyz). Strudel entra con la extensión
-hydra-strudel: await loadScript(...) y await initHydraStrudel().
+hydra-strudel: await loadScript(...), await initHydraStrudel() y
+await samples(...) con las cajas de ritmos.
 
 Quiero que el sonido y la imagen salgan del mismo patrón de mininotación.
 El patrón [figura] toca las notas y también mueve [el parámetro de la imagen:
@@ -28,8 +29,14 @@ Restricciones:
 - Todo en un solo bloque que se pegue en el editor.
 - Las capas de sonido van en un solo stack(...).play(); cada play reemplaza
   al anterior.
+- Antes de cargar la extensión, guarda las funciones de Hydra en un objeto
+  H (osc, noise, shape, src, solid, render) y usa H.osc, H.noise… en toda la
+  imagen: Strudel pisa algunos de esos nombres.
 - La imagen lee los patrones con P(patron).
-- No uses src, shape ni speed de Strudel: esos nombres son de Hydra.
+- Para que la imagen escuche el sonido, no uses a.fft (es el micrófono):
+  conecta la salida de Strudel a un AnalyserNode y calcula cuatro bandas en
+  update, en un objeto audio.fft.
+- En las funciones de la imagen usa ({ time }) => …, no time suelto.
 
 Expón como constantes al inicio: los patrones compartidos y la velocidad
 (.slow). Nombres de variables en español que digan lo que hacen, y un
@@ -70,9 +77,10 @@ RELOJ
 ```
 
 El sonido no "le avisa" a la imagen. Los dos leen el mismo patrón con el mismo
-reloj, y por eso coinciden. La otra opción es que la imagen escuche: `a.fft`
-oye el micrófono, el micrófono oye las bocinas. Funciona, pero depende del
-volumen y del ruido del salón.
+reloj, y por eso coinciden. La otra opción es que la imagen escuche. `a.fft`
+oye el micrófono, y el micrófono oye las bocinas: depende del volumen y del
+ruido del salón. Lo que sí funcionó fue escuchar a Strudel por dentro, antes
+de que el sonido salga (paso 1 de abajo).
 
 Cómo se llama cada pieza en cada lado:
 
@@ -80,12 +88,43 @@ Cómo se llama cada pieza en cada lado:
 |---|---|---|
 | Arranque | `loadScript(...)` + `initHydraStrudel()` | `initHydra()` |
 | Capas de sonido | `stack(...).play()` | una línea `$:` por capa |
+| Funciones de Hydra | `H.osc`, `H.noise`… (guardadas antes) | `osc`, `noise`… |
 | Leer un patrón desde la imagen | `P(patron)` | `H(patron)` |
+| Escuchar el sonido | `audio.fft` (analizador interno) | `a.fft` (micrófono) |
 | Tempo | `.slow(2)` en el patrón | `setcpm(30)` |
 | Detener | `Ctrl+.` o `shush()` | `Ctrl+.` |
 
 
-## 3 · Subir la página a GitHub Pages
+## 3 · Lo que hizo que funcionara
+
+La primera versión de `strudel-en-hydra.js` cargaba la extensión y ya. La que
+funcionó en clase agrega cuatro piezas, en este orden:
+
+0. **Guardar las funciones de Hydra.** `initHydraStrudel()` pone en el espacio
+   global todo lo que exporta Strudel. Sólo protege `src`, `shape` y `speed`;
+   `noise`, por ejemplo, queda como el de Strudel y `noise(1.5)` deja de ser
+   ruido de Hydra. Por eso `H = { osc, noise, shape, src, solid, render }` va
+   antes de la extensión, y la imagen usa `H.`. El `window.__H ||` evita que
+   al volver a correr el bloque se guarden las de Strudel.
+1. **Escuchar a Strudel por dentro.** Se intercepta `AudioNode.connect`: todo
+   lo que va a las bocinas se conecta también a un `AnalyserNode`. Va antes
+   de cargar Strudel para atrapar sus conexiones. No usa micrófono.
+2. **Cargar las cajas de ritmos** con `samples(...)`, para que `.bank()` suene.
+3. **Calcular las bandas en `update`**, que Hydra corre en cada cuadro:
+   `audio.fft[0]` graves … `audio.fft[3]` agudos, como `a.setBins(4)`.
+   `audio.cutoff` es el umbral de silencio y `audio.ganancia` multiplica.
+
+Dos trampas más:
+
+- El tempo va en el patrón (`.slow(2)`). Si se cambia con `.cpm()` en el
+  `stack`, el sonido se acelera pero `P()` sigue leyendo con el tempo de antes.
+  Con `audio.fft` no importa, porque escucha lo que suena.
+- En la página, `update` se asigna como global (`update = () => …`), igual
+  que en el editor. Si se pone en `hydra.synth.update`, Hydra lo reemplaza en
+  el siguiente cuadro.
+
+
+## 4 · Subir la página a GitHub Pages
 
 Una página estática es un `index.html` que el navegador abre tal cual: no hace
 falta servidor. GitHub la publica gratis si el repositorio es público.
