@@ -469,6 +469,166 @@ class Enchufe(Pieza):
         return self.pca.enchufe(self.canal)
 
 
+class ESP32S3CAM(Dibujada):
+    """ESP32-S3 CAM N16R8 con OV3660 (67 × 30.8 mm, dos hileras de 20 pines a
+    25.4 mm). Dibujo genérico: los dos USB-C a la izquierda y la antena a la
+    derecha; 5V y G14 quedan arriba a la izquierda, GND abajo a la izquierda."""
+    W, H = 262, 121
+    ARRIBA = ("5V G14 G13 G12 G11 G10 G9 G46 G3 G8 G18 G17 G16 G15 G7 G6 G5 G4 EN 3V3").split()
+    ABAJO = ("GND G19 G20 G21 G47 G48 G45 G0 G35 G36 G37 G38 G39 G40 G41 G42 G2 G1 RX TX").split()
+
+    def __init__(self, x, y, rot=0):
+        super().__init__("esp32s3cam", x, y, rot)
+        self.pines = {}
+        for k, (a, b) in enumerate(zip(self.ARRIBA, self.ABAJO)):
+            self.pines[a] = (38 + k * 10, 10.5)
+            self.pines[b] = (38 + k * 10, 110.5)
+
+    def contenido(self):
+        W, H = self.W, self.H
+        s = [# antena, sale de la placa
+             '<rect x="236" y="30" width="28" height="61" fill="#2c2f33" stroke="#16181a" stroke-width="0.8"/>',
+             '<path d="M242 34 H258 V42 H244 V50 H258 V58 H244 V66 H258 V74 H244 V86" '
+             'stroke="#a98f4a" stroke-width="1.6" fill="none"/>',
+             f'<rect x="0" y="0" width="{W - 22}" height="{H}" rx="8" fill="#17181b" stroke="#000" stroke-width="1"/>']
+        for cx, cy in ((12, 12), (12, H - 12)):
+            s.append(f'<circle cx="{cx}" cy="{cy}" r="6" fill="#fff" stroke="#c9b37a" stroke-width="1"/>')
+        # USB-C
+        for cy, nombre in ((42, "OTG"), (79, "TTL")):
+            s += [f'<rect x="-8" y="{cy - 15}" width="30" height="30" rx="4" fill="#d3d6da" stroke="#8d939a" stroke-width="0.8"/>',
+                  f'<rect x="-8" y="{cy - 11}" width="5" height="22" rx="2.5" fill="#555"/>',
+                  _texto(26, cy + 2, nombre, 5.5)]
+        # botones, CH340 y LED
+        for cy, nombre in ((32, "RST"), (89, "BOOT")):
+            s += [f'<rect x="46" y="{cy - 6}" width="17" height="12" rx="1" fill="#cfd2d6" stroke="#888" stroke-width="0.6"/>',
+                  f'<circle cx="54.5" cy="{cy}" r="3.6" fill="#f2efe6" stroke="#999" stroke-width="0.6"/>',
+                  _texto(66, cy + 2, nombre, 4.6)]
+        s += ['<rect x="46" y="48" width="42" height="25" fill="#222" stroke="#444" stroke-width="0.6"/>',
+              _texto(67, 63, "CH340", 5.5, "#999", "middle"),
+              '<rect x="88" y="84" width="8" height="8" fill="#eee" stroke="#999" stroke-width="0.6"/>',
+              # conector del listón
+              '<rect x="112" y="27" width="16" height="67" fill="#efece2" stroke="#999" stroke-width="0.8"/>',
+              '<rect x="128" y="33" width="8" height="55" fill="#222"/>',
+              # módulo
+              '<rect x="146" y="28" width="92" height="65" rx="1" fill="#c9cbc6" stroke="#8c8f8a" stroke-width="0.8"/>',
+              _texto(214, 47, "ESP32-S3", 6, "#555", "middle"),
+              _texto(214, 56, "N16R8", 6, "#555", "middle"),
+              # listón y cámara
+              '<rect x="134" y="44" width="28" height="33" fill="#d99a2b"/>',
+              '<rect x="156" y="42" width="37" height="37" rx="2" fill="#1a1a1a" stroke="#000" stroke-width="0.6"/>',
+              '<circle cx="174.5" cy="60.5" r="13" fill="#262626" stroke="#444" stroke-width="1.4"/>',
+              '<circle cx="174.5" cy="60.5" r="6.5" fill="#0b1a3a"/>',
+              '<circle cx="172" cy="58" r="2" fill="#6d8fd6" opacity="0.8"/>',
+              _texto(174.5, 88, "OV3660", 5.5, "#555", "middle")]
+        for nombre, (px, py) in self.pines.items():
+            marca = nombre in ("5V", "G14", "GND")
+            s.append(f'<circle cx="{px}" cy="{py}" r="3" fill="#8f949b" stroke="#333" stroke-width="0.6"/>'
+                     f'<rect x="{px - 1.3}" y="{py - 1.3}" width="2.6" height="2.6" fill="#e9e1c4"/>')
+            s.append(_texto(px, py + (9 if py < 50 else -5), nombre.replace("G", "") if not marca else nombre,
+                            4.2, "#ffd34d" if marca else "#c8ccd2", "middle"))
+        return "".join(s)
+
+
+class Panel8x8(Dibujada):
+    """Panel CJMCU 8×8 de WS2812 (65 × 65 mm), visto de frente. Sin giro, la
+    entrada está arriba a la izquierda y la salida abajo a la derecha, las dos
+    entre renglones de LEDs. (x, y) es la esquina de arriba a la izquierda del
+    panel ya girado. Pines: DIN, 5V, GND (entrada) y DOUT, 5V_s, GND_s (salida)."""
+    L = 256
+
+    def __init__(self, nombre, x, y, giro=0):
+        L = self.L
+        dx, dy = {0: (0, 0), 90: (L, 0), 180: (L, L), 270: (0, L)}[giro]
+        super().__init__(nombre, x + dx, y + dy, giro)
+        self.pines = {"DIN": (6.5, 29.2), "5V": (17, 29.2), "GND": (26.5, 29.2),
+                      "GND_s": (229.5, 226.8), "5V_s": (239, 226.8), "DOUT": (249.5, 226.8)}
+
+    def contenido(self):
+        L, paso = self.L, 32.4
+        s = [f'<rect x="0.6" y="0.6" width="{L - 1.2}" height="{L - 1.2}" rx="2" fill="#e8e6ee" stroke="#8d8a98" stroke-width="1"/>']
+        for cx in (5, L - 5):
+            for cy in (96, 128, 160):
+                s.append(f'<circle cx="{cx}" cy="{cy}" r="4" fill="#fff" stroke="#b5b2bf" stroke-width="0.8"/>')
+        for j in range(8):
+            for i in range(8):
+                cx, cy = L / 2 + (i - 3.5) * paso, L / 2 + (j - 3.5) * paso
+                primero, ultimo = i == j == 0, i == j == 7
+                borde, g = ("#1f9d3a", 2.4) if primero else (("#c0392b", 2.4) if ultimo else ("#bdb9c6", 0.8))
+                s += [f'<rect x="{cx - 10:.1f}" y="{cy - 10:.1f}" width="20" height="20" rx="1.5" fill="#fbfafc" stroke="{borde}" stroke-width="{g}"/>',
+                      f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="7.6" fill="#ebe7da" stroke="#cfc9b8" stroke-width="0.8"/>',
+                      f'<rect x="{cx - 1.6:.1f}" y="{cy - 1.6:.1f}" width="3.2" height="3.2" fill="#7d7768"/>']
+        for px, py in self.pines.values():
+            s.append(_agujero(px, py, 3.4))
+        return "".join(s)
+
+    def rotulo(self, numero, color="#1f6feb"):
+        """Letrero al derecho en el centro y flecha de la entrada a la salida."""
+        cx, cy = self.a_global(self.L / 2, self.L / 2)
+        (x0, y0), (x1, y1) = self.a_global(58, 58), self.a_global(198, 198)
+        a = math.atan2(y1 - y0, x1 - x0)
+        punta = " ".join(f"{x1 + r * math.cos(a + g):.1f},{y1 + r * math.sin(a + g):.1f}"
+                         for r, g in ((12, 0), (10, 2.3), (10, -2.3)))
+        return (f'<line x1="{x0:.1f}" y1="{y0:.1f}" x2="{x1:.1f}" y2="{y1:.1f}" stroke="{color}" '
+                f'stroke-width="4" stroke-linecap="round" opacity="0.55"/>'
+                f'<polygon points="{punta}" fill="{color}" opacity="0.75"/>'
+                f'<rect x="{cx - 37:.1f}" y="{cy - 25:.1f}" width="74" height="50" rx="8" fill="#fff" stroke="{color}" stroke-width="1.6"/>'
+                + _texto(cx, cy + 1, f"panel {numero}", 13, "#222", "middle", peso="bold", familia="'DejaVu Sans', Arial, sans-serif")
+                + _texto(cx, cy + 16, f"giro {self.rot}°", 10.5, "#555", "middle", familia="'DejaVu Sans', Arial, sans-serif"))
+
+
+class Rotulo(Pieza):
+    """Un svg suelto, para dibujarlo encima de otras piezas."""
+
+    def __init__(self, contenido):
+        super().__init__("rotulo", 0, 0)
+        self._svg = contenido
+
+    def svg(self):
+        return self._svg
+
+
+class PowerBank(Dibujada):
+    """Power bank USB de 5 V, con la salida USB-A a la derecha."""
+    W, H = 150, 84
+
+    def __init__(self, x, y, texto="5 V · 3 A", rot=0):
+        super().__init__("powerbank", x, y, rot)
+        self.texto = texto
+        self.pines = {"USB": (self.W, self.H / 2)}
+
+    def contenido(self):
+        W, H = self.W, self.H
+        s = [f'<rect x="0" y="0" width="{W}" height="{H}" rx="12" fill="#3a4250" stroke="#20262f" stroke-width="1.2"/>',
+             f'<rect x="{W - 14}" y="{H / 2 - 13}" width="14" height="26" fill="#d3d6da" stroke="#8d939a" stroke-width="0.8"/>',
+             _texto(W / 2 - 6, H / 2 - 4, "POWER BANK", 11, ancla="middle"),
+             _texto(W / 2 - 6, H / 2 + 13, self.texto, 9.5, "#cfd6e0", "middle")]
+        for k in range(4):
+            s.append(f'<circle cx="{16 + k * 9}" cy="{H - 12}" r="2.2" fill="{"#6fd0ff" if k < 3 else "#59616e"}"/>')
+        return "".join(s)
+
+
+class UsbBornera(Dibujada):
+    """Adaptador de USB-A macho a bornera de dos tornillos. USB a la izquierda;
+    tornillos arriba. Pines: + y -."""
+    W, H = 74, 46
+
+    def __init__(self, x, y, rot=0):
+        super().__init__("usb-bornera", x, y, rot)
+        self.pines = {"USB": (-26, self.H / 2), "+": (22, 12), "-": (52, 12)}
+
+    def contenido(self):
+        W, H = self.W, self.H
+        s = [f'<rect x="-26" y="{H / 2 - 11}" width="28" height="22" fill="#d3d6da" stroke="#8d939a" stroke-width="0.8"/>',
+             f'<rect x="-20" y="{H / 2 - 7}" width="5" height="5" fill="#777"/><rect x="-20" y="{H / 2 + 2}" width="5" height="5" fill="#777"/>',
+             f'<rect x="0" y="0" width="{W}" height="{H}" rx="3" fill="#2f9e44" stroke="#1d5e2a" stroke-width="1"/>']
+        for pin, signo in (("+", "+"), ("-", "−")):
+            px, py = self.pines[pin]
+            s += [f'<circle cx="{px}" cy="{py}" r="8" fill="#d7dade" stroke="#888" stroke-width="0.8"/>',
+                  f'<line x1="{px - 5}" y1="{py}" x2="{px + 5}" y2="{py}" stroke="#666" stroke-width="1.4"/>',
+                  _texto(px, 39, signo, 14, ancla="middle", peso="bold")]
+        return "".join(s)
+
+
 class Resistencia(Pieza):
     """Resistencia de patas largas entre dos agujeros. Colores: lista de bandas."""
 
