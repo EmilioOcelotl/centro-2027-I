@@ -1,15 +1,20 @@
 // Equipo 1
 //
 // Arduino Nano + SEN0626 (I2C) + dos servos SG90.
-// El sensor da la posición de la cara (X y Y); cada eje se convierte en
-// un ángulo y los servos se acercan a ese ángulo poco a poco.
+// Motor 1 (ojo): si el sensor detecta a una persona, la sigue de izquierda
+// a derecha. Motor 2 (párpado): 🤚 abierto, puño cerrado, 🤚 abierto otra vez.
+//
+// El sensor no reconoce el puño. Sólo da cinco gestos, y cualquier otra cosa
+// (un puño o ninguna mano) es 0. Por eso el puño es "había 🤚 y ya no está".
+// También busca gestos sólo si ve una cara: cara y mano van juntas, entre
+// 0.5 y 3 m, sin que la mano tape la cara.
 //
 // Conexiones (ver diagrama.png):
 //   SEN0626 D/T → A4 (SDA)     SEN0626 C/R → A5 (SCL)
 //   SEN0626 VCC → 5V           SEN0626 GND → GND
 //   4.7 kΩ de 3V3 a A4 y de 3V3 a A5
-//   servo X (izquierda/derecha) → D9
-//   servo Y (arriba/abajo)      → D10
+//   motor 1, ojo     → D9   (servo X en el diagrama)
+//   motor 2, párpado → D10  (servo Y en el diagrama)
 //   servos: + y − directo del módulo TP4056 + boost (5 V)
 //
 // Librería: DFRobot_GestureFaceDetection (gestor de librerías de Arduino).
@@ -21,35 +26,56 @@
 
 // ── ajustes ─────────────────────────────────────────────────────────────────
 
-const int PIN_SERVO_X = 9;
-const int PIN_SERVO_Y = 10;
+const int PIN_OJO = 9;
+const int PIN_PARPADO = 10;
 
-// Rango de la cámara. La ficha dice 0–640 para la posición.
-// Y no está claro: revisar en el monitor serial y corregir.
-const int CAM_X_MIN = 0, CAM_X_MAX = 640;
-const int CAM_Y_MIN = 0, CAM_Y_MAX = 480;
+// Motor 1: cuánto puede girar sin forzar el mecanismo.
+const int OJO_MIN = 40, OJO_MAX = 140;
+const bool INVERTIR_OJO = true;      // si el ojo se va al lado contrario, cambiar
 
-// Cuánto puede girar cada servo sin forzar el mecanismo del ojo.
-const int X_MIN = 40, X_MAX = 140;
-const int Y_MIN = 60, Y_MAX = 120;
+// Motor 2: los dos ángulos del párpado. Probar con el mecanismo puesto.
+const int PARPADO_ABIERTO = 60;
+const int PARPADO_CERRADO = 120;
 
-// Si el ojo se va al lado contrario, cambiar a true.
-const bool INVERTIR_X = true;    // la cámara ve en espejo
-const bool INVERTIR_Y = false;
+// Qué fracción del camino recorre cada motor en cada paso (0–1).
+const float SUAVIDAD_OJO = 0.12;
+const float SUAVIDAD_PARPADO = 0.40; // un parpadeo es rápido
 
-// Suavizado: qué fracción del camino recorre el ojo en cada paso (0–1).
-const float SUAVIDAD = 0.12;
+// Lecturas seguidas para creer que la 🤚 apareció o desapareció.
+// Con 1 responde antes, pero parpadea solo si el sensor falla una lectura.
+const int LECTURAS_SEGUIDAS = 2;
+
+// Si la 🤚 no regresa en este tiempo, la persona bajó la mano: se abre solo.
+const unsigned long MAX_CERRADO_MS = 1500;
 
 // Si no hay cara durante este tiempo, el ojo regresa al centro.
 const unsigned long SIN_CARA_MS = 3000;
 
+const int CONFIANZA_CARA = 60;       // 60–100
+const int CONFIANZA_GESTO = 60;      // 60–100
+
+const unsigned long LEER_CADA_MS = 80;
+const unsigned long MOVER_CADA_MS = 20;
+
 // ── ─────────────────────────────────────────────────────────────────────────
 
-DFRobot_GestureFaceDetection_I2C sensor(0x72);
-Servo servoX, servoY;
+const uint16_t CAM_MAX = 640;        // rango de X, según la ficha
+const uint16_t MAX_CARAS = 10;
+const uint16_t GESTO_MAX = 5;        // 1 👍  2 👌  3 🤚  4 ✌  5 🤙
+const uint16_t PALMA = 3;
 
-float angX = 90, angY = 90;          // dónde está el ojo
-float metaX = 90, metaY = 90;        // a dónde quiere ir
+DFRobot_GestureFaceDetection_I2C sensor(0x72);
+Servo ojo, parpado;
+
+const float OJO_CENTRO = (OJO_MIN + OJO_MAX) / 2.0;
+float angOjo = OJO_CENTRO, metaOjo = OJO_CENTRO;
+float angParpado = PARPADO_ABIERTO;
+
+bool manoActiva = false;             // ya vimos una 🤚
+bool cerrado = false;
+int conPalma = 0, sinPalma = 0;      // lecturas seguidas de cada una
+
+unsigned long cerradoDesde = 0;
 unsigned long ultimaCara = 0;
 unsigned long ultimaLectura = 0;
 unsigned long ultimoPaso = 0;
@@ -57,65 +83,117 @@ unsigned long ultimoPaso = 0;
 void setup() {
   Serial.begin(115200);
 
-  servoX.attach(PIN_SERVO_X);
-  servoY.attach(PIN_SERVO_Y);
-  servoX.write(90);
-  servoY.write(90);
+  // el ángulo va antes de attach() para que no salten a 90
+  ojo.write((int)OJO_CENTRO);
+  parpado.write(PARPADO_ABIERTO);
+  ojo.attach(PIN_OJO);
+  parpado.attach(PIN_PARPADO);
 
   delay(5000);                       // el sensor tarda en arrancar
+
+  // sin esto, una falla del bus congela el programa
+  Wire.setWireTimeout(25000, true);
 
   while (!sensor.begin(&Wire)) {
     Serial.println("No encuentro el sensor: revisar cables y selector I2C");
     delay(1000);
   }
+  apagarResistencias();
 
-  // Wire.begin() enciende resistencias internas hacia 5 V en A4 y A5.
-  // Las apagamos: el bus queda en 3.3 V con las dos de 4.7 kΩ.
-  digitalWrite(SDA, LOW);
-  digitalWrite(SCL, LOW);
-
-  sensor.setFaceDetectThres(60);
+  sensor.setFaceDetectThres(CONFIANZA_CARA);
+  sensor.setGestureDetectThres(CONFIANZA_GESTO);
   Serial.println("Sensor listo");
 }
 
 void loop() {
   unsigned long ahora = millis();
 
-  // leer el sensor 10 veces por segundo
-  if (ahora - ultimaLectura >= 100) {
+  if (ahora - ultimaLectura >= LEER_CADA_MS) {
     ultimaLectura = ahora;
-
-    if (sensor.getFaceNumber() > 0) {
-      int x = sensor.getFaceLocationX();
-      int y = sensor.getFaceLocationY();
-      ultimaCara = ahora;
-
-      metaX = convertir(x, CAM_X_MIN, CAM_X_MAX, X_MIN, X_MAX, INVERTIR_X);
-      metaY = convertir(y, CAM_Y_MIN, CAM_Y_MAX, Y_MIN, Y_MAX, INVERTIR_Y);
-
-      Serial.print("cara x=");  Serial.print(x);
-      Serial.print(" y=");      Serial.print(y);
-      Serial.print("  ángulos "); Serial.print((int)metaX);
-      Serial.print(", ");       Serial.println((int)metaY);
-    } else if (ahora - ultimaCara > SIN_CARA_MS) {
-      metaX = (X_MIN + X_MAX) / 2;
-      metaY = (Y_MIN + Y_MAX) / 2;
-    }
+    leerSensor(ahora);
   }
 
-  // mover los servos 50 veces por segundo, un poco cada vez
-  if (ahora - ultimoPaso >= 20) {
+  // la persona bajó la mano (o dejó el puño mucho tiempo)
+  if (cerrado && ahora - cerradoDesde > MAX_CERRADO_MS) soltarMano();
+
+  // no hay nadie: ojo al centro, párpado abierto
+  if (ahora - ultimaCara > SIN_CARA_MS) {
+    metaOjo = OJO_CENTRO;
+    soltarMano();
+  }
+
+  if (ahora - ultimoPaso >= MOVER_CADA_MS) {
     ultimoPaso = ahora;
-    angX += (metaX - angX) * SUAVIDAD;
-    angY += (metaY - angY) * SUAVIDAD;
-    servoX.write((int)angX);
-    servoY.write((int)angY);
+    float metaParpado = cerrado ? PARPADO_CERRADO : PARPADO_ABIERTO;
+    angOjo += (metaOjo - angOjo) * SUAVIDAD_OJO;
+    angParpado += (metaParpado - angParpado) * SUAVIDAD_PARPADO;
+    ojo.write(round(angOjo));
+    parpado.write(round(angParpado));
   }
 }
 
-float convertir(int valor, int camMin, int camMax, int angMin, int angMax, bool invertir) {
-  valor = constrain(valor, camMin, camMax);
-  float t = (float)(valor - camMin) / (camMax - camMin);
-  if (invertir) t = 1.0 - t;
-  return angMin + t * (angMax - angMin);
+// La librería devuelve 65535 si falla la lectura: todo valor fuera de rango
+// se descarta y cada motor se queda con lo último que sabía.
+void leerSensor(unsigned long ahora) {
+  uint16_t caras = sensor.getFaceNumber();
+
+  if (caras >= 1 && caras <= MAX_CARAS) {
+    ultimaCara = ahora;
+
+    uint16_t x = sensor.getFaceLocationX();
+    if (x <= CAM_MAX) metaOjo = anguloOjo(x);
+
+    uint16_t gesto = sensor.getGestureType();
+    if (gesto <= GESTO_MAX) actualizarParpado(gesto == PALMA, ahora);
+
+    Serial.print("x=");        Serial.print(x);
+    Serial.print("  gesto=");  Serial.print(gesto);
+    Serial.print("  párpado "); Serial.println(cerrado ? "cerrado" : "abierto");
+  }
+
+  // si el bus se reinició por una falla, Wire volvió a encenderlas
+  if (Wire.getWireTimeoutFlag()) {
+    Wire.clearWireTimeoutFlag();
+    apagarResistencias();
+    Serial.println("Falla de I2C: revisar cables");
+  }
+}
+
+void actualizarParpado(bool palma, unsigned long ahora) {
+  if (palma) { conPalma++; sinPalma = 0; }
+  else       { sinPalma++; conPalma = 0; }
+
+  if (conPalma >= LECTURAS_SEGUIDAS) {          // 🤚: abierto
+    conPalma = LECTURAS_SEGUIDAS;
+    manoActiva = true;
+    cerrado = false;
+  }
+  if (sinPalma >= LECTURAS_SEGUIDAS) {          // había 🤚 y ya no: puño
+    sinPalma = LECTURAS_SEGUIDAS;
+    if (manoActiva && !cerrado) {
+      cerrado = true;
+      cerradoDesde = ahora;
+    }
+  }
+}
+
+// Abre el párpado y espera otra 🤚 antes de volver a cerrarlo.
+void soltarMano() {
+  cerrado = false;
+  manoActiva = false;
+  conPalma = 0;
+  sinPalma = 0;
+}
+
+float anguloOjo(uint16_t x) {
+  float t = (float)x / CAM_MAX;
+  if (INVERTIR_OJO) t = 1.0 - t;
+  return OJO_MIN + t * (OJO_MAX - OJO_MIN);
+}
+
+// Wire enciende resistencias internas hacia 5 V en A4 y A5.
+// Apagadas, el bus queda en 3.3 V con las dos de 4.7 kΩ.
+void apagarResistencias() {
+  digitalWrite(SDA, LOW);
+  digitalWrite(SCL, LOW);
 }

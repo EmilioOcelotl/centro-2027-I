@@ -1,9 +1,9 @@
 # Equipo 1
 
-Un broche con un ojo que sigue la cara de quien está enfrente. El sensor
-SEN0626 da la posición de la cara y dos servos mueven el ojo: uno de izquierda
-a derecha y otro de arriba abajo. El mecanismo no está aquí, solo las
-conexiones.
+Un broche con un ojo que sigue a quien está enfrente y parpadea con una seña.
+El sensor SEN0626 detecta la cara y los gestos. El motor 1 mueve el ojo de
+izquierda a derecha; el motor 2 mueve el párpado: 🤚 abierto, puño cerrado,
+🤚 abierto otra vez. El mecanismo no está aquí, solo las conexiones.
 
 ![Diagrama de conexiones](diagrama.png)
 
@@ -37,9 +37,9 @@ conexiones.
 | Nano **5V** | riel + | rojo |
 | Nano GND | riel − | negro |
 | Servo X: rojo / café | riel + / riel − de arriba | |
-| Servo X: naranja (señal) | Nano **D9** | naranja |
+| Servo X (motor 1, ojo): naranja (señal) | Nano **D9** | naranja |
 | Servo Y: rojo / café | riel + / riel − de arriba | |
-| Servo Y: naranja (señal) | Nano **D10** | naranja |
+| Servo Y (motor 2, párpado): naranja (señal) | Nano **D10** | naranja |
 | Capacitor: pata + / pata − (la de la franja) | riel + / riel − de arriba | |
 | SEN0626 D/T | Nano **A4** (SDA) | azul |
 | SEN0626 C/R | Nano **A5** (SCL) | verde |
@@ -95,21 +95,36 @@ El módulo carga a 1 A: de 1.5 a 2 horas para una carga completa.
 
 Para que los picos no lleguen a 1 A:
 
-- el código suaviza el movimiento (`SUAVIDAD`);
-- el giro está limitado (`X_MIN`/`X_MAX`, `Y_MIN`/`Y_MAX`) para que el
-  mecanismo no fuerce los servos contra un tope.
+- el código suaviza el movimiento (`SUAVIDAD_OJO`; el párpado va más rápido);
+- el giro está limitado (`OJO_MIN`/`OJO_MAX`, `PARPADO_ABIERTO`/`PARPADO_CERRADO`)
+  para que el mecanismo no fuerce los servos contra un tope.
 
 ## Código
 
 `ojo/ojo.ino` necesita la librería **DFRobot_GestureFaceDetection** (en el
 gestor de librerías de Arduino; instala también DFRobot_RTU).
 
+**El sensor no reconoce el puño.** Da cinco gestos (👍 👌 🤚 ✌ 🤙) y todo lo
+demás es 0: lo mismo un puño que ninguna mano. El código toma como puño que la
+🤚 estaba y ya no está. Por eso, al bajar la mano el párpado también se cierra,
+y se abre solo después de 1.5 segundos (`MAX_CERRADO_MS`). Para volver a
+cerrarlo hace falta mostrar otra 🤚.
+
+**El sensor busca gestos solo si ve una cara.** Hace la seña la persona que
+está enfrente, con la cara y la mano a la vista, de 0.5 a 3 m (mejor de 1 a 2)
+y sin que la mano tape la cara.
+
 Qué ajustar con el monitor serial abierto a 115200:
 
-- `CAM_Y_MAX`: la ficha da 0–640 para la posición, pero no aclara el rango de
-  Y. Hay que ver qué números salen al subir y bajar la cara.
-- `INVERTIR_X` / `INVERTIR_Y`: si el ojo se va al lado contrario.
-- `X_MIN`, `X_MAX`, `Y_MIN`, `Y_MAX`: hasta dónde puede girar el ojo sin
-  forzar el mecanismo.
+- `gesto=`: 3 es la 🤚. Hay que ver qué sale con el puño; cualquier número que
+  no sea 3 sirve.
+- `INVERTIR_OJO`: si el ojo se va al lado contrario.
+- `OJO_MIN`, `OJO_MAX`: hasta dónde puede girar sin forzar el mecanismo.
+- `PARPADO_ABIERTO`, `PARPADO_CERRADO`: los dos ángulos del párpado. Si cierra
+  cuando debe abrir, intercambiarlos.
+- `LECTURAS_SEGUIDAS`: más alto si parpadea solo, más bajo si responde tarde.
+- `CONFIANZA_GESTO`: más alto si confunde otras señas con la 🤚.
 
-El sensor detecta caras de 0.5 a 3 m, de los hombros hacia arriba.
+Los gestos, el 0 y el rango de 0 a 640 salen de la
+[wiki de DFRobot](https://wiki.dfrobot.com/sen0626/). La lógica se probó en
+simulación; falta probarla en la placa.
