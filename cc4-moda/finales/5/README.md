@@ -4,6 +4,7 @@ Un sensor de distancia que mueve un servo y dos tiras de luz, con una LilyPad.
 
 ![Diagrama de conexiones](diagrama.png)
 
+- `equipo5.md`: el caso.
 - `diagrama.png` y `diagrama.svg`: el diagrama. Sale de `diagrama.py`
   (`python3 diagrama.py`).
 - `prueba/prueba.ino`: prueba de todo junto (distancia → color y giro). Compila
