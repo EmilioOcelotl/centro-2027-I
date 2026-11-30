@@ -161,5 +161,5 @@ Qué ajustar con el monitor serial abierto a 115200:
 - `CONFIANZA_GESTO`: más alto si confunde otras señas con la 🤚.
 
 Los gestos, el 0 y el rango de 0 a 640 salen de la
-[wiki de DFRobot](https://wiki.dfrobot.com/sen0626/). La lógica se probó en
-simulación; falta probarla en la placa.
+[wiki de DFRobot](https://wiki.dfrobot.com/sen0626/). Falta probar el código
+en la placa.

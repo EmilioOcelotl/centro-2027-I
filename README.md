@@ -15,6 +15,9 @@ públicos de las cuatro clases.
         └── curso.md    # ← todo el contenido de la clase vive aquí
 ```
 
+Fuera de `docs/`, una carpeta por clase con su material (`cc3-ai/`,
+`cc3-cine/`, `cc4-moda/`).
+
 El material de clase (sketches, `.pde`, `.ino`) va en carpetas propias en la
 raíz, una por clase, como en `../cc-centro-2026-II`.
 
@@ -52,6 +55,20 @@ más adelante.
 
 Un semestre nuevo = repo nuevo con una copia nueva del motor; el sitio de
 2027-I queda en línea tal como quedó.
+
+## Herramientas
+
+| Para qué | Herramienta |
+|---|---|
+| Código, READMEs, diagramas y páginas | [Claude Code](https://claude.com/claude-code), con revisión de cada cambio |
+| Diagramas de conexión | `cc4-moda/finales/herramientas/fritz.py`, con las piezas de [Fritzing](https://fritzing.org) (CC BY-SA 3.0) e Inkscape |
+| Compilar los `.ino` | [arduino-cli](https://arduino.github.io/arduino-cli/), con los cores AVR y ESP32 |
+| Sitio | el motor de `plantilla-cursos` y GitHub Pages |
+
+En los proyectos finales de cc4-moda, el orden es: el caso de cada equipo
+(`equipoN.md`) → piezas → diagrama → código → compilar → probar en la placa.
+Cada README dice hasta dónde llegó. Ver
+[`cc4-moda/finales/herramientas/`](cc4-moda/finales/herramientas/).
 
 ## Publicar
 
