@@ -5,7 +5,14 @@
 // el color promedio de cada celda va a un LED. Sin WiFi: la imagen no se
 // guarda ni sale de la placa.
 //
-// Antes de este código, usar prueba.ino y copiar aquí la tabla PANELES.
+// Para gastar menos, el brillo es bajo y lo oscuro se apaga (UMBRAL). Los dos
+// se pueden cambiar desde el monitor serial (115200), sin volver a subir:
+//   b 0.2   brillo (0–1)
+//   u 90    umbral (0–255; 0 = sin umbral)
+// Se pierden al apagar: cuando queden bien, copiarlos aquí abajo.
+//
+// Antes de este código, usar prueba_camara.ino y copiar aquí los ajustes de
+// Imagen; luego prueba.ino y copiar aquí la tabla PANELES.
 //
 // Conexiones (ver diagrama.png):
 //   GPIO14 → resistencia de 330 Ω → DIN del panel 1
@@ -35,7 +42,9 @@ const bool BLANCO_Y_NEGRO = false;
 const float SUAVIDAD = 0.5;     // 0 = cada cuadro tal cual; 0.9 = cambia lento
 
 // Luz y corriente
-const float BRILLO = 0.25;      // 0–1
+float BRILLO = 0.12;            // 0–1
+float UMBRAL = 60;              // 0–255: lo que tenga menos luz se apaga; 0 = sin umbral
+const float BORDE = 40;         // qué tan gradual es el apagado; con 0 parpadea
 const int LIMITE_MA = 1500;     // los LEDs nunca piden más que esto (estimado)
 const bool ZIGZAG = false;
 
@@ -56,12 +65,14 @@ Adafruit_NeoPixel leds(256, PIN_DATOS, NEO_GRB + NEO_KHZ800);
 float imagen[16][16][3];        // la imagen que se ve, 0–255 por color
 float oscuro = 0, claro = 255;  // extremos para el contraste
 float tablaGamma[256];
+int prendidos = 0;              // LEDs prendidos en el último cuadro
 
 unsigned long ultimoAviso = 0;
 int cuadros = 0;
 
 void setup() {
   Serial.begin(115200);
+  Serial.setTimeout(50);
   leds.begin();
   leds.clear();
   leds.show();
@@ -80,16 +91,28 @@ void setup() {
 }
 
 void loop() {
+  leerAjustes();
   if (!leerCamara()) return;
   int mA = mostrar();
 
   cuadros++;
   if (millis() - ultimoAviso >= 2000) {
-    Serial.printf("%.1f cuadros por segundo · LEDs: unos %d mA\n",
-                  cuadros * 1000.0 / (millis() - ultimoAviso), mA);
+    Serial.printf("%.1f cuadros por segundo · %d de 256 LEDs · unos %d mA · b %.2f u %.0f\n",
+                  cuadros * 1000.0 / (millis() - ultimoAviso), prendidos, mA, BRILLO, UMBRAL);
     ultimoAviso = millis();
     cuadros = 0;
   }
+}
+
+// Una letra y un número en el monitor serial: b 0.2, u 90
+void leerAjustes() {
+  if (!Serial.available()) return;
+  String renglon = Serial.readStringUntil('\n');
+  renglon.trim();
+  if (renglon.length() < 2) return;
+  float valor = renglon.substring(1).toFloat();
+  if (renglon[0] == 'b') BRILLO = constrain(valor, 0.0f, 1.0f);
+  if (renglon[0] == 'u') UMBRAL = constrain(valor, 0.0f, 255.0f);
 }
 
 // ── cámara ──────────────────────────────────────────────────────────────────
@@ -193,25 +216,41 @@ bool leerCamara() {
 
 // Manda la imagen a los paneles sin pasar de LIMITE_MA. Devuelve los mA estimados.
 int mostrar() {
+  static float salida[16][16][3];
   float suma = 0;
   for (int y = 0; y < 16; y++)
-    for (int x = 0; x < 16; x++)
-      for (int k = 0; k < 3; k++) suma += tablaGamma[(int)imagen[y][x][k]] * BRILLO;
+    for (int x = 0; x < 16; x++) {
+      float *c = imagen[y][x];
+      float deja = pasaUmbral(0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]);
+      for (int k = 0; k < 3; k++) {
+        salida[y][x][k] = tablaGamma[(int)c[k]] * deja * BRILLO;
+        suma += salida[y][x][k];
+      }
+    }
 
   const float reposo = 256;                // 1 mA por LED, aunque esté apagado
   float mA = suma * 20 / 255;              // 20 mA por color al máximo
   float baja = (reposo + mA > LIMITE_MA) ? (LIMITE_MA - reposo) / mA : 1;
 
-  float k = BRILLO * baja;
+  prendidos = 0;
   for (int y = 0; y < 16; y++)
     for (int x = 0; x < 16; x++) {
-      float *c = imagen[y][x];
-      leds.setPixelColor(indice(x, y), tablaGamma[(int)c[0]] * k + 0.5f,
-                         tablaGamma[(int)c[1]] * k + 0.5f,
-                         tablaGamma[(int)c[2]] * k + 0.5f);
+      float *s = salida[y][x];
+      uint32_t color = leds.Color(s[0] * baja + 0.5f, s[1] * baja + 0.5f, s[2] * baja + 0.5f);
+      if (color) prendidos++;
+      leds.setPixelColor(indice(x, y), color);
     }
   leds.show();
   return reposo + mA * baja;
+}
+
+// Cuánto se deja pasar un punto según su luz: 0 apagado, 1 completo. El pixel
+// se apaga entero, no color por color, para que no cambie de tono.
+float pasaUmbral(float luz) {
+  if (UMBRAL <= 0) return 1;
+  if (BORDE <= 0) return luz >= UMBRAL;
+  float t = constrain((luz - UMBRAL) / BORDE + 0.5f, 0.0f, 1.0f);
+  return t * t * (3 - 2 * t);
 }
 
 // De un punto de la imagen (0–15, desde arriba a la izquierda) al número de LED.

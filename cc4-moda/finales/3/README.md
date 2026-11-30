@@ -9,10 +9,15 @@ de 16x16. La prenda no está aquí, solo las conexiones y el código.
 - `equipo3.md`: el caso.
 - `diagrama.png` y `diagrama.svg`: el diagrama. Sale de `diagrama.py`
   (`python3 diagrama.py`).
+- `prueba_camara/prueba_camara.ino`: la cámara sola, sin paneles. Para saber si
+  funciona y cómo entrega la imagen.
 - `prueba/prueba.ino`: los paneles solos, sin cámara. Para saber cómo quedaron
   acomodados.
-- `camara/camara.ino`: código base. Los dos compilan para ESP32-S3 (core 3.3.7
-  y Adafruit NeoPixel 1.12.3). Falta probarlos en la placa.
+- `camara/camara.ino`: código base. Los tres compilan para ESP32-S3 (core 3.3.7
+  y Adafruit NeoPixel 1.12.3). `prueba_camara` ya corrió en la placa (25 nov
+  2026): cámara OV3660, 8 MB de PSRAM y unos 22 cuadros por segundo. Su
+  página también. `camara` corrió en la placa con los LEDs en
+  negro: 24–25 cuadros por segundo, sin reinicios. Falta probar los paneles.
 
 ## Análisis general
 
@@ -43,9 +48,8 @@ Muchas veces funciona con un cable corto, pero está fuera de la ficha. Ver
 
 ## Qué revisar con el equipo
 
-1. Qué placa es. Los pines son los de las placas S3 CAM N16R8 más comunes; si
-   los letreros de la suya son distintos, hay que cambiar los pines de
-   `iniciarCamara()`.
+1. ~~Qué placa es.~~ Confirmado con `prueba_camara`: los pines de la cámara son
+   los de las placas S3 CAM N16R8 más comunes.
 2. Que los paneles digan CJMCU-8*8. Si son de otro modelo, el orden de los LEDs
    puede cambiar.
 3. Dónde entran los datos. Hay lotes de este panel con los letreros DIN y DOUT
@@ -91,9 +95,11 @@ otro, el cableado puede quedarse como está: se ajusta en la tabla `PANELES`.
 1. **Para subir código, quitar el cable rojo del pin 5V de la placa.** Así la
    computadora y el power bank no alimentan el 5V al mismo tiempo. El GND se
    queda.
-2. **Usar el puerto TTL** (el del CH340) para subir código y ver el monitor
-   serial.
-3. **Primero `prueba.ino`**, que gasta menos de 1 A.
+2. **Usar el puerto TTL** para subir código y ver el monitor serial. Con la
+   cámara hacia arriba y los puertos a la izquierda, es el de abajo, del lado de
+   BOOT y GND.
+3. **Primero `prueba_camara.ino`**, con la placa sola y su cable USB. **Después
+   `prueba.ino`**, ya con los paneles; gasta menos de 1 A.
 4. **No pasar la corriente de los paneles por una protoboard.** Los contactos
    no aguantan bien 1.5 A.
 5. **El cable del power bank, USB-A.** Muchos adaptadores USB-C sueltos no
@@ -109,9 +115,49 @@ otro, el cableado puede quedarse como está: se ajusta en la tabla `PANELES`.
 | Partition Scheme | 16M Flash (3MB APP/9.9MB FATFS) |
 | USB CDC On Boot | Disabled |
 
-Librería: **Adafruit NeoPixel** (gestor de librerías).
+Librería: **Adafruit NeoPixel** (gestor de librerías). `prueba_camara.ino` no la
+necesita.
 
 ## Código
+
+### `prueba_camara/prueba_camara.ino`
+
+La placa sola, sin paneles y sin power bank. Usa la misma configuración de
+cámara que `camara.ino`.
+
+1. Subir el código, abrir el monitor serial (115200) y presionar RST. Deben
+   aparecer la PSRAM (8 MB) y la cámara (OV3660). Si algo falla, el mensaje dice
+   qué revisar.
+2. Cada dos segundos sale un dibujo de 16 x 16 hecho con letras: lo claro es `@`
+   y lo oscuro es un espacio. Si el monitor es de fondo blanco, se ve en
+   negativo.
+3. Para ver la imagen, conectar el teléfono o la computadora a la red
+   `camara-equipo3` (clave `dieciseis`) y abrir `http://192.168.4.1`. A la
+   izquierda está la foto; a la derecha, lo que verían los paneles. Esa red no
+   tiene internet; si el teléfono lo pregunta, seguir conectado.
+
+Con la página abierta se revisa:
+
+- **Cabeza arriba y sin girar**, a la derecha: si no, `GIRO_CAMARA`.
+- **Espejo**: al mover la mano derecha, se mueve el lado derecho de la imagen.
+  Si no es lo que se busca, `ESPEJO`.
+- **Color**: algo rojo se ve rojo.
+- **Foco**: la foto se ve nítida a la distancia a la que se va a usar. El lente
+  trae una película que hay que quitar.
+- **Que se entienda en 16 x 16**: la distancia, el fondo y la luz que funcionan.
+
+Los ajustes de *Imagen* que queden bien se copian a `camara.ino`.
+
+| Mensaje | Qué es |
+|---|---|
+| PSRAM: no aparece | falta OPI PSRAM en Herramientas |
+| error 0x105 o 0x20001 | la cámara no contesta: listón o pines |
+| error 0x106 o 0x20004 | falso contacto u otro modelo de cámara |
+| Sin cuadro | contesta, pero no llega la imagen: listón |
+| Imagen casi plana | tapa o película en el lente, o falta luz |
+
+Aquí la imagen sí sale de la placa, por su propia red y solo mientras se prueba.
+Con `PAGINA = false` no se prende el WiFi.
 
 ### `prueba/prueba.ino`
 
@@ -141,7 +187,16 @@ Todo se mira de frente. Por detrás, izquierda y derecha se invierten.
 ### `camara/camara.ino`
 
 - **Se ve al revés o de lado:** `ESPEJO` y `GIRO_CAMARA`.
-- **Muy tenue o muy fuerte:** `BRILLO`. El tope lo pone `LIMITE_MA`.
+- **Muy tenue o muy fuerte:** `BRILLO`. El tope lo pone `LIMITE_MA`. Es lo que
+  más cambia el consumo.
+- **El fondo se queda prendido:** subir `UMBRAL`. Los puntos con menos luz se
+  apagan completos. Con un fondo claro no sirve: lo que prende es el fondo.
+- **Los puntos parpadean en la orilla de la figura:** subir `BORDE`.
+
+  `BRILLO` y `UMBRAL` también se cambian desde el monitor serial, sin volver a
+  subir: `b 0.2`, `u 90` (`u 0` quita el umbral). Cada dos segundos el monitor
+  dice cuántos LEDs están prendidos y la corriente estimada. Al apagar se
+  pierden; lo que quede bien se copia al código.
 - **Tiembla o va con retraso:** `SUAVIDAD`.
 - **Se lava o se ve plano:** `CONTRASTE`. Con `true`, lo más oscuro del cuadro
   se apaga y lo más claro llega al máximo.
@@ -150,7 +205,7 @@ Todo se mira de frente. Por detrás, izquierda y derecha se invierten.
 Si el panel 1 se queda en rojo tenue, la cámara no responde: revisar el listón
 y que PSRAM esté en OPI PSRAM.
 
-La imagen no se guarda ni sale de la placa. Si el proyecto va a usarse entre
+En este código la imagen no se guarda ni sale de la placa. Si el proyecto va a usarse entre
 gente, vale la pena decirlo.
 
 ## Por qué así
