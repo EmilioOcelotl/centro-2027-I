@@ -52,10 +52,10 @@ const bool ZIGZAG = false;
 // columna, fila y giro. Se averigua con prueba.ino.
 struct Panel { int columna, fila, giro; };
 const Panel PANELES[4] = {
-  {0, 0,  90},   // panel 1: arriba izquierda
-  {0, 1,   0},   // panel 2: abajo izquierda
-  {1, 1, 270},   // panel 3: abajo derecha
-  {1, 0, 180},   // panel 4: arriba derecha
+  {0, 1, 180},   // panel 1: abajo izquierda
+  {0, 0, 270},   // panel 2: arriba izquierda
+  {1, 0, 270},   // panel 3: arriba derecha
+  {1, 1,  90},   // panel 4: abajo derecha
 };
 
 // ── ─────────────────────────────────────────────────────────────────────────

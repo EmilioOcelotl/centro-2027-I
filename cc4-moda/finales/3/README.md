@@ -26,11 +26,12 @@ Cada cuadro se parte en 16 x 16 celdas y el color promedio de cada celda va a
 un LED.
 
 **El giro se resuelve en el código.** En este panel la entrada (DIN) y la
-salida (DOUT) están en esquinas opuestas, sobre una diagonal de 45°. Para que
-la salida de uno quede junto a la entrada del siguiente, cada panel va girado
-90° respecto al anterior. Los cuatro forman un anillo. Como los LEDs quedan en
-una cuadrícula regular, basta decirle al programa cuánto se giró cada panel;
-no hay que volver a soldar.
+salida (DOUT) están en esquinas opuestas, sobre una diagonal de 45°. En el
+prototipo, los datos entran abajo a la izquierda (panel 1), suben al 2, cruzan
+al 3, arriba a la derecha, y bajan al 4. Los paneles 2 y 3 tienen el mismo
+giro, así que el cable del 2 al 3 va en diagonal. Como los LEDs quedan en una
+cuadrícula regular, basta decirle al programa cuánto se giró cada panel (180°,
+270°, 270° y 90°); no hay que volver a soldar.
 
 **Son 256 pixeles.** Con 16 x 16 se distinguen siluetas, movimiento, manchas de
 color y una cara si llena el cuadro y tiene contraste. No se leen rasgos ni
@@ -87,8 +88,10 @@ Muchas veces funciona con un cable corto, pero está fuera de la ficha. Ver
 | Panel 4 +5V, GND (salida) | panel 1 +5V, GND | rojo, negro; **sin datos** |
 | Capacitor: pata + / pata − (la de la franja) | 5 V / GND | |
 
-El orden y los giros del diagrama son el acomodo más probable. Si el suyo es
-otro, el cableado puede quedarse como está: se ajusta en la tabla `PANELES`.
+El orden y los giros salen de la foto del prototipo, vista por detrás (25 nov
+2026). Se confirman con el paso 2 de `prueba.ino`. Si algo no coincide, el
+cableado se queda como está: se ajusta la tabla `PANELES`, igual en los dos
+códigos.
 
 ## Antes de conectar
 
