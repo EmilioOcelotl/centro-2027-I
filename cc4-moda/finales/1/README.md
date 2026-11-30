@@ -11,6 +11,7 @@ izquierda a derecha; el motor 2 mueve el párpado: 🤚 abierto, puño cerrado,
 - `diagrama.png` y `diagrama.svg`: el diagrama. Sale de `diagrama.py`
   (`python3 diagrama.py`).
 - `ojo/ojo.ino`: código base. Compila para Arduino Nano.
+- `prueba_motores/prueba_motores.ino`: mueve solo los servos, sin sensor.
 - `AR3104-TP4056-Cargador-y-boost-6-1.jpg`: pinout del módulo de carga.
 
 ## Piezas
@@ -93,11 +94,41 @@ En promedio son unos 0.25–0.35 A a 5 V. Con el boost, eso le pide a la
 batería unos 0.4–0.6 A. Con 1500 mAh, **la autonomía es de 2 a 3 horas**.
 El módulo carga a 1 A: de 1.5 a 2 horas para una carga completa.
 
-Para que los picos no lleguen a 1 A:
+El código mueve los servos rápido, así que los picos pueden pasar de 1 A. Por
+eso importan el capacitor y que los servos salgan del módulo. El giro está
+limitado (`OJO_MIN`/`OJO_MAX`, `PARPADO_ABIERTO`/`PARPADO_CERRADO`) para que el
+mecanismo no los fuerce contra un tope. Si el Nano se reinicia al moverse, bajar
+`SUAVIDAD_PARPADO` a 0.6.
 
-- el código suaviza el movimiento (`SUAVIDAD_OJO`; el párpado va más rápido);
-- el giro está limitado (`OJO_MIN`/`OJO_MAX`, `PARPADO_ABIERTO`/`PARPADO_CERRADO`)
-  para que el mecanismo no fuerce los servos contra un tope.
+## Si el sensor funciona y los servos no se mueven
+
+El sensor toma su corriente del Nano y los servos del riel de arriba. Por eso
+el sensor puede funcionar aunque a los servos no les llegue nada. Subir
+`prueba_motores.ino` y revisar en este orden:
+
+1. **Los dos puentes** entre los rieles de abajo y los de arriba (rojo y negro,
+   a la izquierda). Si uno se suelta, los dos servos se apagan a la vez.
+2. **Medir 5 V en el cable del servo**, entre el rojo y el café, con la batería
+   conectada. Debe dar de 4.7 a 5.2 V, también mientras se mueve.
+3. **Los cables de señal**: D9 y D10.
+4. **Girar el eje con la mano, despacio, con todo encendido.** Si opone
+   resistencia, tiene corriente y señal, y lo que falta está en el código o en el
+   mecanismo. Si gira suelto, no le llega corriente o señal, o está quemado.
+5. **Probar cada servo solo, fuera del mecanismo.** Si uno se calienta, zumba o
+   no se mueve con 5 V y señal, hay que cambiarlo.
+
+## Si los servos se mueven con poca fuerza
+
+1. **Probar con la batería, no por USB.** Por USB los servos toman su corriente
+   a través del Nano y quedan débiles.
+2. **Medir el riel de 5 V mientras se mueven.** Si baja de 4.7 V, faltan el
+   capacitor, carga en la batería o cables más cortos. El boost no se sube de
+   5 V: el Nano está en el mismo riel.
+3. **Acercar la pieza al eje.** Un brazo a la mitad de largo da el doble de
+   fuerza, y menos peso también ayuda.
+4. **Revisar que nada roce** moviendo el mecanismo a mano, sin corriente.
+5. Si aún falta, un MG90S (engranes de metal) es del mismo tamaño y tiene algo
+   más de fuerza.
 
 ## Código
 
@@ -120,6 +151,10 @@ Qué ajustar con el monitor serial abierto a 115200:
   no sea 3 sirve.
 - `INVERTIR_OJO`: si el ojo se va al lado contrario.
 - `OJO_MIN`, `OJO_MAX`: hasta dónde puede girar sin forzar el mecanismo.
+- `CARA_MIN`, `CARA_MAX`: entre más juntos, más se mueve el ojo con el mismo
+  paso de la persona.
+- `SUAVIDAD_OJO`, `SUAVIDAD_PARPADO`: 1.0 es lo más rápido y lo más fuerte.
+- `ZONA_MUERTA`: más alta si el ojo tiembla.
 - `PARPADO_ABIERTO`, `PARPADO_CERRADO`: los dos ángulos del párpado. Si cierra
   cuando debe abrir, intercambiarlos.
 - `LECTURAS_SEGUIDAS`: más alto si parpadea solo, más bajo si responde tarde.

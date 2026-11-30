@@ -30,16 +30,27 @@ const int PIN_OJO = 9;
 const int PIN_PARPADO = 10;
 
 // Motor 1: cuánto puede girar sin forzar el mecanismo.
-const int OJO_MIN = 40, OJO_MAX = 140;
+// Si el servo zumba o se calienta en un extremo, chocó: cerrar el rango.
+const int OJO_MIN = 20, OJO_MAX = 160;
 const bool INVERTIR_OJO = true;      // si el ojo se va al lado contrario, cambiar
 
+// Qué parte de la imagen (0–640) recorre todo el giro del ojo. Entre más
+// angosta, más se mueve el ojo con el mismo paso de la persona.
+const int CARA_MIN = 160, CARA_MAX = 480;
+
 // Motor 2: los dos ángulos del párpado. Probar con el mecanismo puesto.
-const int PARPADO_ABIERTO = 60;
-const int PARPADO_CERRADO = 120;
+const int PARPADO_ABIERTO = 45;
+const int PARPADO_CERRADO = 135;
 
 // Qué fracción del camino recorre cada motor en cada paso (0–1).
-const float SUAVIDAD_OJO = 0.12;
-const float SUAVIDAD_PARPADO = 0.40; // un parpadeo es rápido
+// 1.0 es de golpe: lo más rápido y lo más fuerte. El servo empuja según lo
+// lejos que esté de su ángulo; con pasos chicos se mueve lento y sin fuerza.
+const float SUAVIDAD_OJO = 0.50;
+const float SUAVIDAD_PARPADO = 1.0;
+
+// El ojo no responde a cambios menores que esto (grados), para no temblar
+// con el ruido del sensor.
+const float ZONA_MUERTA = 4;
 
 // Lecturas seguidas para creer que la 🤚 apareció o desapareció.
 // Con 1 responde antes, pero parpadea solo si el sensor falla una lectura.
@@ -125,8 +136,8 @@ void loop() {
   if (ahora - ultimoPaso >= MOVER_CADA_MS) {
     ultimoPaso = ahora;
     float metaParpado = cerrado ? PARPADO_CERRADO : PARPADO_ABIERTO;
-    angOjo += (metaOjo - angOjo) * SUAVIDAD_OJO;
-    angParpado += (metaParpado - angParpado) * SUAVIDAD_PARPADO;
+    angOjo = acercar(angOjo, metaOjo, SUAVIDAD_OJO);
+    angParpado = acercar(angParpado, metaParpado, SUAVIDAD_PARPADO);
     ojo.write(round(angOjo));
     parpado.write(round(angParpado));
   }
@@ -141,7 +152,10 @@ void leerSensor(unsigned long ahora) {
     ultimaCara = ahora;
 
     uint16_t x = sensor.getFaceLocationX();
-    if (x <= CAM_MAX) metaOjo = anguloOjo(x);
+    if (x <= CAM_MAX) {
+      float nueva = anguloOjo(x);
+      if (abs(nueva - metaOjo) >= ZONA_MUERTA) metaOjo = nueva;
+    }
 
     uint16_t gesto = sensor.getGestureType();
     if (gesto <= GESTO_MAX) actualizarParpado(gesto == PALMA, ahora);
@@ -185,8 +199,15 @@ void soltarMano() {
   sinPalma = 0;
 }
 
+// Un paso hacia la meta. El último tramo va de golpe, para no llegar a gatas.
+float acercar(float ang, float meta, float fraccion) {
+  if (abs(meta - ang) < 5) return meta;
+  return ang + (meta - ang) * fraccion;
+}
+
 float anguloOjo(uint16_t x) {
-  float t = (float)x / CAM_MAX;
+  float t = (float)((int)x - CARA_MIN) / (CARA_MAX - CARA_MIN);
+  t = constrain(t, 0.0, 1.0);
   if (INVERTIR_OJO) t = 1.0 - t;
   return OJO_MIN + t * (OJO_MAX - OJO_MIN);
 }
