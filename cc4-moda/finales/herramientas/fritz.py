@@ -784,6 +784,102 @@ class Interruptor(Dibujada):
         return "".join(s)
 
 
+class PulsarH2(Dibujada):
+    """UNIT Pulsar ESP32-H2 (formato Arduino Nano, 18 × 45 mm), vista de arriba.
+    Dibujo genérico hecho a partir del pinout de UNIT Electronics. Sin giro, el
+    USB-C queda a la izquierda; la hilera de arriba es D12 … TX0 y la de abajo
+    D13 … VIN, las dos de izquierda a derecha. El conector de la pila (JST PH
+    2.0) va abajo de la placa, del lado del USB: pines BAT+ y BAT-.
+    marcar: nombres de pines que se resaltan en amarillo."""
+    W, H = 180, 70
+    ARRIBA = "D12 D11 D10 D9 D8 D7 D6 D5 D4 D3 D2 GND RST RX0 TX0".split()
+    ABAJO = "D13 3V3 EN VBAT VSYS A2 A3 SDA SCL A6 RGB VUSB GND_a GND_b VIN".split()
+
+    def __init__(self, x, y, rot=0, marcar=()):
+        super().__init__("pulsar-h2", x, y, rot)
+        self.marcar = set(marcar)
+        self.pines = {}
+        for k, (a, b) in enumerate(zip(self.ARRIBA, self.ABAJO)):
+            self.pines[a] = (25 + k * 10, 5)
+            self.pines[b] = (25 + k * 10, 65)
+        self.pines["BAT+"] = (8, 79)
+        self.pines["BAT-"] = (17, 79)
+
+    def contenido(self):
+        W, H = self.W, self.H
+        s = [f'<rect x="0" y="0" width="{W}" height="{H}" rx="5" fill="#1d1a14" stroke="#b08d3c" stroke-width="1"/>']
+        for cx, cy in ((7, 7), (W - 7, 7), (7, H - 7), (W - 7, H - 7)):
+            s.append(f'<circle cx="{cx}" cy="{cy}" r="3.4" fill="#fff" stroke="#c9b37a" stroke-width="0.8"/>')
+        # conector de la pila, abajo de la placa (punteado)
+        s += ['<rect x="2" y="69" width="22" height="13" rx="1.5" fill="#f4f1e8" stroke="#999" '
+              'stroke-width="0.7" stroke-dasharray="2 1.5"/>',
+              _texto(12.5, 76, "JST", 3.6, "#777", "middle")]
+        # USB-C, botones, LED RGB, chip, microSD y QWIIC
+        s += ['<rect x="-7" y="24" width="27" height="22" rx="4" fill="#d3d6da" stroke="#8d939a" stroke-width="0.8"/>',
+              '<rect x="-7" y="29" width="5" height="12" rx="2.5" fill="#555"/>',
+              _texto(8, 37, "USB-C", 3.8, "#444", "middle")]
+        for cy, nombre in ((29, "BOOT"), (41, "RST")):
+            s += [f'<rect x="25" y="{cy - 4.5}" width="11" height="9" rx="1" fill="#cfd2d6" stroke="#888" stroke-width="0.5"/>',
+                  f'<circle cx="30.5" cy="{cy}" r="2.7" fill="#1f5fae" stroke="#123" stroke-width="0.5"/>',
+                  _texto(38, cy + 1.3, nombre, 3.4, "#cbb67a")]
+        s += ['<rect x="54" y="30" width="9" height="9" rx="1" fill="#f6f6f2" stroke="#999" stroke-width="0.5"/>',
+              _texto(58.5, 44.5, "RGB", 3.4, "#cbb67a", "middle"),
+              '<rect x="70" y="22" width="26" height="26" rx="1.5" fill="#141414" stroke="#000" stroke-width="0.6"/>',
+              _texto(83, 34, "ESP32", 3.8, "#888", "middle"),
+              _texto(83, 40, "H2", 3.8, "#888", "middle"),
+              '<rect x="104" y="20" width="40" height="30" rx="1.5" fill="#2a2a2a" stroke="#555" stroke-width="0.6"/>',
+              _texto(124, 34, "microSD", 4, "#999", "middle"),
+              '<rect x="154" y="24" width="18" height="22" rx="1.5" fill="#f1e7c8" stroke="#a99a6a" stroke-width="0.6"/>',
+              _texto(164.5, 35, "QWIIC", 3.4, "#7a6a3a", "middle", rot=-90),
+              _texto(124, 46, "PULSAR H2", 4, "#e0c15a", "middle", peso="bold")]
+        for nombre, (px, py) in self.pines.items():
+            if nombre.startswith("BAT"):
+                s.append(_agujero(px, py, 2.6))
+                continue
+            marca = nombre in self.marcar
+            s.append(f'<circle cx="{px}" cy="{py}" r="3.2" fill="#d4b25a" stroke="#8c7a45" stroke-width="0.6"/>'
+                     f'<circle cx="{px}" cy="{py}" r="1.4" fill="#333"/>')
+            t = nombre.split("_")[0]
+            if py < 35:
+                s.append(_texto(px + 1.4, py + 6, t, 3.8, "#ffd34d" if marca else "#c8ccd2", "end", rot=-90))
+            else:
+                s.append(_texto(px + 1.4, py - 6, t, 3.8, "#ffd34d" if marca else "#c8ccd2", "start", rot=-90))
+        return "".join(s)
+
+
+class SensorPulso(Dibujada):
+    """Sensor de pulso tipo Pulse Sensor Amped (XD-58C/D), redondo de 16 mm,
+    visto del lado que va contra la piel: LED verde y fotocelda. (x, y) es el
+    centro. Tres cables salen hacia arriba y terminan en los pines +, S y -, de
+    izquierda a derecha (en la pieza real, seguir los letreros)."""
+    R = 31
+
+    def __init__(self, x, y, rot=0, largo=46):
+        super().__init__("sensor-pulso", x, y, rot)
+        self.largo = largo
+        tope = -self.R - largo
+        self.pines = {"+": (-12, tope), "S": (0, tope), "-": (12, tope)}
+
+    def contenido(self):
+        R, tope = self.R, -self.R - self.largo
+        s = []
+        for dx, color in ((-12, "#d42a2a"), (0, "#7b3fa0"), (12, "#2b2b2b")):
+            s.append(f'<path d="M{dx} {-R + 6} V{tope}" stroke="{color}" stroke-width="2.6" fill="none"/>')
+        s += [f'<circle cx="0" cy="0" r="{R}" fill="#232a52" stroke="#11152e" stroke-width="1.2"/>',
+              f'<circle cx="0" cy="0" r="{R - 4}" fill="none" stroke="#3a4275" stroke-width="0.8"/>',
+              # corazón
+              '<path d="M0 17 C-14 7 -18 -2 -11 -8 C-6 -12 -1 -9 0 -5 C1 -9 6 -12 11 -8 C18 -2 14 7 0 17 Z" '
+              'fill="none" stroke="#e8e8f0" stroke-width="1.2" opacity="0.5"/>',
+              # LED verde y fotocelda
+              '<rect x="-9" y="-4" width="8" height="8" rx="1" fill="#2fbf4f" stroke="#1a7a31" stroke-width="0.6"/>',
+              '<rect x="3" y="-3" width="6" height="6" rx="0.8" fill="#151515" stroke="#555" stroke-width="0.5"/>',
+              _texto(0, R - 7, "PULSO", 3.8, "#c8cbe0", "middle")]
+        for nombre, (px, py) in self.pines.items():
+            s.append(f'<rect x="{px - 2.6}" y="{py - 3}" width="5.2" height="6" rx="0.8" fill="#222" stroke="#000" stroke-width="0.5"/>')
+            s.append(_texto(px + 4, py + 2, nombre, 4.6, "#333"))
+        return "".join(s)
+
+
 class Resistencia(Pieza):
     """Resistencia de patas largas entre dos agujeros. Colores: lista de bandas."""
 
