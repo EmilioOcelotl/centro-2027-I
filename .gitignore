@@ -8,3 +8,6 @@ BITACORA.md
 proyectos
 codigos/
 __pycache__/
+build/
+*.zip
+*.HEIC
