@@ -181,11 +181,13 @@ sesiones:
     tool: ""
     desc:
       - "Última iteración: ajustes técnicos y preparación del montaje"
+      - {texto: "Página: proyectos finales por equipo, con componentes, diagrama y código base", url: "finales/"}
   - n: 16
     titulo: "Entrega final"
     tool: ""
     desc:
       - "Trabajo final que integra el diseño y desarrollo de prendas interactivas y tecnologías vestibles"
+      - {texto: "Página: proyectos finales por equipo, con componentes, diagrama y código base", url: "finales/"}
       - "Cierre y comentarios finales"
 
 # 6 · REFERENCIAS — lista al final del documento, antes del colofón.

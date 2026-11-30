@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Proyectos finales · Código Creativo 4 · Diseño Textil y Moda</title>
+  <meta name="description" content="Proyectos finales por equipo: componentes, diagrama de conexiones y código base." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../motor/v1/styles.css" />
+  <style>
+    /* Hereda del motor la paleta, la tipografía y la medida de la columna.
+       Los diagramas y los códigos viven en cc4-moda/finales/ y se toman de
+       main en GitHub, para no tener dos copias. */
+    body { background: var(--paper); }
+    .envoltura { max-width: var(--maxw); margin: 0 auto; padding: 0 var(--pad); }
+
+    .indice {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .indice a {
+      display: inline-block;
+      min-width: 2.6rem;
+      padding: 0.35rem 0.7rem;
+      border: 1px solid var(--ink);
+      font-family: var(--mono);
+      font-size: var(--fs-rotulo);
+      text-align: center;
+      color: var(--ink);
+      text-decoration: none;
+      background: var(--paper);
+    }
+    .indice a:hover { background: var(--paper-2); }
+
+    .equipo {
+      max-width: var(--readw);
+      margin: 0 auto;
+      padding: clamp(1.6rem, 4vw, 2.4rem) 0;
+      border-top: 1px solid var(--rule);
+      scroll-margin-top: 1rem;
+    }
+    .equipo h2 {
+      font-family: var(--mono);
+      font-weight: 500;
+      font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.1rem);
+      line-height: 1.05;
+      margin: 0 0 0.4rem;
+    }
+    .equipo .caso { margin: 0 0 1.2rem; color: var(--ink-2); }
+    .equipo h3 {
+      font-family: var(--mono);
+      font-weight: 500;
+      font-size: var(--fs-rotulo);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+      margin: 1.4rem 0 0.5rem;
+    }
+
+    .diagrama { margin: 0; }
+    .diagrama a { display: block; border: 1px solid var(--line); background: #fff; }
+    .diagrama img { display: block; width: 100%; height: auto; }
+    .diagrama figcaption {
+      font-family: var(--mono);
+      font-size: var(--fs-rotulo);
+      color: var(--ink-2);
+      margin-top: 0.35rem;
+    }
+
+    .piezas { margin: 0; padding-left: 1.2rem; font-size: var(--fs-sec); }
+    .piezas li { margin: 0 0 0.25rem; }
+    .piezas li::marker { color: var(--ink-2); }
+    .piezas em {
+      font-style: normal;
+      font-family: var(--mono);
+      font-size: var(--fs-rotulo);
+      color: var(--ink-2);
+    }
+
+    .enlaces { margin: 0; font-size: var(--fs-sec); }
+    .enlaces a { color: var(--ink); }
+    .enlaces .base { font-family: var(--mono); font-weight: 600; }
+    .enlaces .otros { color: var(--ink-2); margin-top: 0.3rem; }
+    .enlaces .otros a { font-family: var(--mono); }
+
+    .pie {
+      max-width: var(--readw);
+      margin: 0 auto;
+      padding: clamp(1.6rem, 4vw, 2.4rem) 0 clamp(2.5rem, 6vw, 4rem);
+      border-top: 1px solid var(--rule);
+      font-size: var(--fs-sec);
+      color: var(--ink-2);
+    }
+    .pie a { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <header class="masthead">
+    <p class="eyebrow">Código Creativo 4 · Diseño Textil y Moda</p>
+    <h1 class="title">Proyectos finales</h1>
+    <p class="lede">Por equipo: componentes, diagrama de conexiones y código base.</p>
+    <ul class="indice" aria-label="Equipos">
+      <li><a href="#equipo-1">1</a></li>
+      <li><a href="#equipo-2">2</a></li>
+      <li><a href="#equipo-3">3</a></li>
+      <li><a href="#equipo-4">4</a></li>
+      <li><a href="#equipo-5">5</a></li>
+    </ul>
+  </header>
+
+  <main class="envoltura">
+
+    <section class="equipo" id="equipo-1">
+      <h2>Equipo 1</h2>
+      <p class="caso">Un broche con un ojo que sigue a quien está enfrente y parpadea con una seña.</p>
+      <figure class="diagrama">
+        <a href="https://raw.githubusercontent.com/EmilioOcelotl/centro-2027-I/main/cc4-moda/finales/1/diagrama.png">
+          <img src="https://raw.githubusercontent.com/EmilioOcelotl/centro-2027-I/main/cc4-moda/finales/1/diagrama.png" width="2580" height="2100" loading="lazy" alt="Diagrama de conexiones del equipo 1" />
+        </a>
+        <figcaption>Toca el diagrama para verlo en grande.</figcaption>
+      </figure>
+      <h3>Componentes</h3>
+      <ul class="piezas">
+        <li>Arduino Nano</li>
+        <li>SEN0626, sensor de gestos y rostros (DFRobot)</li>
+        <li>2 servos SG90 de 180°</li>
+        <li>TP4056 2A con boost (HW-357)</li>
+        <li>LiPo de 3.7 V y 1500 mAh</li>
+        <li>Capacitor electrolítico de 1000 µF (6.3 V o más)</li>
+        <li>2 resistencias de 4.7 kΩ</li>
+        <li>Media protoboard y cables</li>
+      </ul>
+      <h3>Código</h3>
+      <div class="enlaces">
+        <a class="base" href="https://github.com/EmilioOcelotl/centro-2027-I/blob/main/cc4-moda/finales/1/ojo/ojo.ino">ojo.ino</a>
+        <p class="otros">También: <a href="https://github.com/EmilioOcelotl/centro-2027-I/blob/main/cc4-moda/finales/1/prueba_motores/prueba_motores.ino">prueba_motores.ino</a> · <a href="https://github.com/EmilioOcelotl/centro-2027-I/tree/main/cc4-moda/finales/1">carpeta completa</a></p>
+      </div>
+    </section>
+
+    <section class="equipo" id="equipo-2">
+      <h2>Equipo 2</h2>
+      <p class="caso">Una diadema con dos servos que se mueven despacio.</p>
+      <figure class="diagrama">
+        <a href="https://raw.githubusercontent.com/EmilioOcelotl/centro-2027-I/main/cc4-moda/finales/2/diagrama.png">
+          <img src="https://raw.githubusercontent.com/EmilioOcelotl/centro-2027-I/main/cc4-moda/finales/2/diagrama.png" width="2580" height="2040" loading="lazy" alt="Diagrama de conexiones del equipo 2" />
+        </a>
+        <figcaption>Toca el diagrama para verlo en grande.</figcaption>
+      </figure>
+      <h3>Componentes</h3>
+      <ul class="piezas">
+        <li>Arduino Nano</li>
+        <li>PCA9685, 16 canales PWM por I2C</li>
+        <li>2 servos SG90 de 180°</li>
+        <li>TP4056 2A con boost (HW-357)</li>
+        <li>LiPo de 3.7 V y 500 mAh <em>· una segunda, opcional</em></li>
+        <li>Capacitor electrolítico de 1000 µF (6.3 V o más)</li>
+        <li>Media protoboard y cables</li>
+      </ul>
+      <h3>Código</h3>
+      <div class="enlaces">
+        <a class="base" href="https://github.com/EmilioOcelotl/centro-2027-I/blob/main/cc4-moda/finales/2/diadema/diadema.ino">diadema.ino</a>
+        <p class="otros">También: <a href="https://github.com/EmilioOcelotl/centro-2027-I/blob/main/cc4-moda/finales/2/basico/basico.ino">basico.ino</a> · <a href="https://github.com/EmilioOcelotl/centro-2027-I/tree/main/cc4-moda/finales/2">carpeta completa</a></p>
+      </div>
+    </section>
+
+    <section class="equipo" id="equipo-3">
+      <h2>Equipo 3</h2>
+      <p class="caso">Una prenda con cámara: lo que ve aparece en cuatro paneles de LEDs que forman un cuadrado de 16x16.</p>
+      <figure class="diagrama">
+        <a href="https://raw.githubusercontent.com/EmilioOcelotl/centro-2027-I/main/cc4-moda/finales/3/diagrama.png">
+          <img src="https://raw.githubusercontent.com/EmilioOcelotl/centro-2027-I/main/cc4-moda/finales/3/diagrama.png" width="3120" height="2220" loading="lazy" alt="Diagrama de conexiones del equipo 3" />
+        </a>
+        <figcaption>Toca el diagrama para verlo en grande.</figcaption>
+      </figure>
+      <h3>Componentes</h3>
+      <ul class="piezas">
+        <li>ESP32-S3 CAM N16R8 con cámara OV3660</li>
+        <li>4 paneles CJMCU 8x8 WS2812</li>
+        <li>Power bank USB de 5 V, 2.4–3 A, con salida USB-A</li>
+        <li>Adaptador USB-A a bornera <em>· o un cable USB cortado</em></li>
+        <li>Resistencia de 330 Ω</li>
+        <li>Capacitor electrolítico de 1000 µF (6.3 V o más)</li>
+        <li>Cable de hilos <em>· 22 AWG para 5 V y GND</em></li>
+      </ul>
+      <h3>Código</h3>
+      <div class="enlaces">
+        <a class="base" href="https://github.com/EmilioOcelotl/centro-2027-I/blob/main/cc4-moda/finales/3/camara/camara.ino">camara.ino</a>
+        <p class="otros">También: <a href="https://github.com/EmilioOcelotl/centro-2027-I/tree/main/cc4-moda/finales/3/prueba_camara">prueba_camara</a> · <a href="https://github.com/EmilioOcelotl/centro-2027-I/blob/main/cc4-moda/finales/3/prueba/prueba.ino">prueba.ino</a> · <a href="https://github.com/EmilioOcelotl/centro-2027-I/tree/main/cc4-moda/finales/3">carpeta completa</a></p>
+      </div>
+    </section>
+
+    <section class="equipo" id="equipo-4">
+      <h2>Equipo 4</h2>
+      <p class="caso">Una mascota virtual en una pantalla chica a color.</p>
+      <figure class="diagrama">
+        <a href="https://raw.githubusercontent.com/EmilioOcelotl/centro-2027-I/main/cc4-moda/finales/4/diagrama.png">
+          <img src="https://raw.githubusercontent.com/EmilioOcelotl/centro-2027-I/main/cc4-moda/finales/4/diagrama.png" width="2580" height="1980" loading="lazy" alt="Diagrama de conexiones del equipo 4" />
+        </a>
+        <figcaption>Toca el diagrama para verlo en grande.</figcaption>
+      </figure>
+      <h3>Componentes</h3>
+      <ul class="piezas">
+        <li>Arduino Uno</li>
+        <li>Pantalla ST7735 de 0.96", 160x80, SPI</li>
+        <li>5 resistencias de 1 kΩ</li>
+        <li>Cables</li>
+      </ul>
+      <h3>Código</h3>
+      <div class="enlaces">
+        <a class="base" href="https://github.com/EmilioOcelotl/centro-2027-I/blob/main/cc4-moda/finales/4/basico/basico.ino">basico.ino</a>
+        <p class="otros">Un ejemplo de la pantalla, no el código del equipo. · <a href="https://github.com/EmilioOcelotl/centro-2027-I/tree/main/cc4-moda/finales/4">carpeta completa</a></p>
+      </div>
+    </section>
+
+    <section class="equipo" id="equipo-5">
+      <h2>Equipo 5</h2>
+      <p class="caso">Un sensor de distancia que mueve un servo y dos tiras de luz.</p>
+      <figure class="diagrama">
+        <a href="https://raw.githubusercontent.com/EmilioOcelotl/centro-2027-I/main/cc4-moda/finales/5/diagrama.png">
+          <img src="https://raw.githubusercontent.com/EmilioOcelotl/centro-2027-I/main/cc4-moda/finales/5/diagrama.png" width="2700" height="1980" loading="lazy" alt="Diagrama de conexiones del equipo 5" />
+        </a>
+        <figcaption>Toca el diagrama para verlo en grande.</figcaption>
+      </figure>
+      <h3>Componentes</h3>
+      <ul class="piezas">
+        <li>LilyPad Arduino USB</li>
+        <li>VL53L0X, sensor de distancia</li>
+        <li>2 tiras de 3 WS2812B</li>
+        <li>Servo SG90</li>
+        <li>TP4056 2A con boost (HW-357)</li>
+        <li>LiPo de 3.7 V y 1200 mAh, con placa de protección <em>· por comprar</em></li>
+        <li>Cable micro USB de dos hilos <em>· uno viejo cortado sirve</em></li>
+        <li>Interruptor deslizable (SS12D00)</li>
+        <li>2 resistencias de 330 Ω</li>
+        <li>Diodo 1N4007 <em>· opcional</em></li>
+        <li>Capacitor electrolítico de 1000 µF (6.3 V o más) <em>· opcional</em></li>
+      </ul>
+      <h3>Código</h3>
+      <div class="enlaces">
+        <a class="base" href="https://github.com/EmilioOcelotl/centro-2027-I/blob/main/cc4-moda/finales/5/prueba/prueba.ino">prueba.ino</a>
+        <p class="otros">Prueba de todo junto: distancia → color y giro. · <a href="https://github.com/EmilioOcelotl/centro-2027-I/tree/main/cc4-moda/finales/5">carpeta completa</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="envoltura">
+    <div class="pie">
+      <p>Cada carpeta tiene un README con las conexiones, qué revisar antes de conectar y qué ajustar en el código.</p>
+      <p><a href="../">← Código Creativo 4 · Diseño Textil y Moda</a></p>
+    </div>
+  </footer>
+</body>
+</html>
