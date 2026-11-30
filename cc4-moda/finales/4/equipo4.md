@@ -1,0 +1,1 @@
+El equipo 4 hace una mascota virtual en una pantalla a color ST7735 de 160x80. Los componentes se dedujeron de su código: pantalla por SPI con CS en 10, DC en 9 y RST en 8, y un Arduino Uno (confirmado), que tiene el SPI en 11 y 13. El código dibuja una pantalla fija: todavía no tiene botones, sensor ni sonido. La alimentación no se sabe.
