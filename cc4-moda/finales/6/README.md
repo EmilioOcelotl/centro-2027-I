@@ -7,6 +7,7 @@ sola.
 
 ![Diagrama de conexiones](diagrama.png)
 
+- `equipo6.md`: el caso.
 - `diagrama.png` y `diagrama.svg`: el diagrama. Sale de `diagrama.py`
   (`python3 diagrama.py`).
 - `prueba_sensor/prueba_sensor.ino`: solo el sensor, para ver la onda del
