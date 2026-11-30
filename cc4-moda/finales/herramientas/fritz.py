@@ -175,6 +175,32 @@ def nano(x, y, rot=90):
                     {k: f"connector{v}pin" for k, v in nombres.items()})
 
 
+def uno(x, y, rot=0):
+    """Arduino Uno R3 de Fritzing. Con rot=0: USB a la izquierda, pines
+    digitales arriba, alimentación y analógicos abajo. GND es el de arriba,
+    junto al D13; GND1 y GND2, los de abajo."""
+    nombres = {
+        "D0": 61, "D1": 62, "D2": 63, "D3": 64, "D4": 65, "D5": 66, "D6": 67, "D7": 68,
+        "D8": 51, "D9": 52, "D10": 53, "D11": 54, "D12": 55, "D13": 56, "GND": 57, "AREF": 58,
+        "IOREF": 84, "RESET": 85, "3V3": 86, "5V": 87, "GND1": 88, "GND2": 89, "VIN": 90,
+        "A0": 0, "A1": 1, "A2": 2, "A3": 3, "A4": 4, "A5": 5,
+    }
+    return Fritzing("uno", "arduino_Uno_Rev3_breadboard.svg", x, y, rot,
+                    pines={k: f"connector{v}pin" for k, v in nombres.items()})
+
+
+def lilypad_usb(x, y, rot=0):
+    """LilyPad Arduino USB (ATmega32U4, 50 mm) de Fritzing. Con rot=0: micro
+    USB arriba, A2–A5 a la izquierda, 2, 3, 9, 10 y 11 a la derecha, − y +
+    abajo. + es la salida de 3.3 V del regulador, no una entrada."""
+    nombres = {"+": 0, "-": 1, "A2": 2, "A3": 3, "A4": 4, "A5": 5,
+               "D2": 24, "D3": 25, "D9": 26, "D10": 27, "D11": 28}
+    p = Fritzing("lilypad-usb", "LilyPad_Arduino_USB_breadboard.svg", x, y, rot, 1 / 72,
+                 {k: f"connector{v}pin" for k, v in nombres.items()})
+    p.pines["USB"] = (72, 3)
+    return p
+
+
 SG90_AZUL = (
     ('fill="#333333"', 'fill="#2a6fd6"'),            # frente
     ('<polygon id="polygon15" ', '<polygon id="polygon15" fill="#174a9e" '),   # costado izquierdo
@@ -629,6 +655,135 @@ class UsbBornera(Dibujada):
         return "".join(s)
 
 
+class TFT096(Dibujada):
+    """Pantalla ST7735 de 0.96" y 160×80 por SPI, módulo de 8 pines. Dibujo
+    genérico, con los pines abajo y GND a la izquierda. En la pantalla se ve
+    lo que dibuja un sketch de prueba."""
+    W, H = 132, 106
+    PINES = ("GND", "VCC", "SCL", "SDA", "RES", "DC", "CS", "BLK")
+
+    def __init__(self, x, y, rot=0):
+        super().__init__("tft096", x, y, rot)
+        self.pines = {n: (31 + k * 10, self.H - 9) for k, n in enumerate(self.PINES)}
+
+    def contenido(self):
+        W, H = self.W, self.H
+        s = [f'<rect x="0" y="0" width="{W}" height="{H}" rx="4" fill="#1f4d96" stroke="#163a73" stroke-width="1.2"/>']
+        for cx, cy in ((8, 8), (W - 8, 8), (8, H - 8), (W - 8, H - 8)):
+            s.append(f'<circle cx="{cx}" cy="{cy}" r="4.2" fill="#fff" stroke="#c9b37a" stroke-width="1"/>')
+        # vidrio y área activa (21.7 × 10.8 mm)
+        s += ['<rect x="14" y="12" width="104" height="58" rx="2" fill="#0d0d10" stroke="#333" stroke-width="0.8"/>',
+              '<rect x="23.3" y="19.7" width="85.4" height="42.6" fill="#000" stroke="#fff" stroke-width="0.6"/>',
+              _texto(27, 26.5, "160 x 80", 4.6)]
+        for k, (color, letra) in enumerate((("#f22", "R"), ("#1c1", "V"), ("#22f", "A"))):
+            s += [f'<rect x="{26.5 + k * 26.5}" y="29" width="25" height="20" fill="{color}"/>',
+                  _texto(39 + k * 26.5, 42.5, letra, 9, ancla="middle")]
+        s.append('<rect x="46" y="52" width="7.5" height="7.5" fill="#ffdc00"/>')
+        for nombre, (px, py) in self.pines.items():
+            s.append(_agujero(px, py, 3.4))
+            s.append(_texto(px + 1.6, py - 5.5, nombre, 4.6, rot=-90))
+        return "".join(s)
+
+
+class VL53L0X(Dibujada):
+    """Módulo VL53L0X (GY-VL53L0XV2, morado), 25 × 10.7 mm, con su regulador.
+    Dibujo genérico, pines arriba: VIN GND SCL SDA GPIO1 XSHUT."""
+    W, H = 100, 58
+    PINES = ("VIN", "GND", "SCL", "SDA", "GPIO1", "XSHUT")
+
+    def __init__(self, x, y, rot=0):
+        super().__init__("vl53l0x", x, y, rot)
+        self.pines = {n: (25 + k * 10, 7) for k, n in enumerate(self.PINES)}
+
+    def contenido(self):
+        W, H = self.W, self.H
+        s = [f'<rect x="0" y="0" width="{W}" height="{H}" rx="3" fill="#5b2d8e" stroke="#3d1d63" stroke-width="1.2"/>']
+        for cx, cy in ((8, 8), (W - 8, 8)):
+            s.append(f'<circle cx="{cx}" cy="{cy}" r="4.2" fill="#fff" stroke="#c9b37a" stroke-width="1"/>')
+        # regulador, capacitores y el sensor (4.4 × 2.4 mm) con sus dos ventanas
+        s += ['<rect x="8" y="38" width="11" height="8" fill="#1b1b1b"/>',
+              '<rect x="25" y="40" width="5" height="4" rx="0.6" fill="#b98a55"/>',
+              '<rect x="72" y="40" width="5" height="4" rx="0.6" fill="#b98a55"/>',
+              '<rect x="39" y="35" width="22" height="13" rx="1.2" fill="#141414" stroke="#000" stroke-width="0.6"/>',
+              '<circle cx="45" cy="41.5" r="3" fill="#3b2a12" stroke="#7a6a4a" stroke-width="0.6"/>',
+              '<circle cx="55" cy="41.5" r="3" fill="#1d2a3d" stroke="#5a6a7a" stroke-width="0.6"/>',
+              _texto(W - 6, H - 5, "VL53L0X", 5, "#d9c8f0", "end")]
+        for nombre, (px, py) in self.pines.items():
+            s.append(_agujero(px, py, 3.4))
+            s.append(_texto(px + 1.5, py + 6, nombre, 4.2, ancla="end", rot=-90))
+        return "".join(s)
+
+
+class TiraWS2812(Dibujada):
+    """Tramo de tira WS2812B de 60 LED/m (16.7 mm por LED, 10 mm de ancho).
+    Entrada a la izquierda (5V, DIN, GND de arriba abajo), salida a la derecha."""
+    PASO, H = 66, 40
+
+    def __init__(self, nombre, x, y, leds=3):
+        super().__init__(nombre, x, y)
+        self.leds = leds
+        self.W = leds * self.PASO
+        self.pines = {"5V": (7, 9), "DIN": (7, 20), "GND": (7, 31),
+                      "5V_s": (self.W - 7, 9), "DOUT": (self.W - 7, 20), "GND_s": (self.W - 7, 31)}
+
+    def contenido(self):
+        W, H, P = self.W, self.H, self.PASO
+        s = [f'<rect x="0" y="0" width="{W}" height="{H}" rx="1.5" fill="#f4f4f2" stroke="#b9b9b4" stroke-width="1"/>']
+        for k in range(self.leds):
+            cx = P * k + P / 2
+            s += [f'<rect x="{cx - 10}" y="{H / 2 - 10}" width="20" height="20" rx="1" fill="#fbfbf8" stroke="#bbb" stroke-width="0.8"/>',
+                  f'<circle cx="{cx}" cy="{H / 2}" r="7.5" fill="#f2e8c4" stroke="#d6c995" stroke-width="0.6"/>',
+                  f'<rect x="{cx + 12}" y="{H / 2 + 6}" width="5" height="3" fill="#b98a55"/>',
+                  _texto(cx - 6, 7, "→", 6, "#888", "middle")]
+            if k:
+                s.append(f'<line x1="{P * k}" y1="1" x2="{P * k}" y2="{H - 1}" stroke="#c9c9c4" stroke-width="0.8" stroke-dasharray="2 2"/>')
+        for nombre, (px, py) in self.pines.items():
+            s.append(f'<rect x="{px - 4.5}" y="{py - 3.5}" width="9" height="7" rx="1" fill="#d9b26a" stroke="#a8843f" stroke-width="0.5"/>')
+        etiquetas = (("+5V", 11), ("DIN", 22), ("GND", 33))
+        for t, yy in etiquetas:
+            s.append(_texto(14, yy - 1.5, t if t != "DIN" else "DIN", 3.6, "#666"))
+            s.append(_texto(W - 14, yy - 1.5, t if t != "DIN" else "DO", 3.6, "#666", "end"))
+        return "".join(s)
+
+
+class MicroUsbMacho(Dibujada):
+    """Conector micro USB macho con dos hilos (cable cortado). (x, y) es la
+    punta del conector; sin giro, la punta mira hacia abajo y los hilos salen
+    por arriba. Pines: + y − al final de los hilos."""
+
+    def __init__(self, x, y, rot=0):
+        super().__init__("micro-usb", x, y, rot)
+        self.pines = {"+": (-3.5, -58), "-": (3.5, -58)}
+
+    def contenido(self):
+        return "".join([
+            '<path d="M-3.5 -58 V-46" stroke="#d42a2a" stroke-width="2.6"/>',
+            '<path d="M3.5 -58 V-46" stroke="#2b2b2b" stroke-width="2.6"/>',
+            '<rect x="-7" y="-48" width="14" height="8" rx="2" fill="#2a2a2a"/>',
+            '<rect x="-13" y="-41" width="26" height="29" rx="3" fill="#333" stroke="#111" stroke-width="0.8"/>',
+            '<rect x="-10" y="-13" width="20" height="13" rx="1" fill="#d3d6da" stroke="#8d939a" stroke-width="0.8"/>',
+            _texto(0, -24, "USB", 5, "#aaa", "middle"),
+        ])
+
+
+class Interruptor(Dibujada):
+    """Interruptor deslizable de tres patas (SS12D00), visto de frente.
+    Patas abajo: 1, C (común) y 2; con la palanca a la izquierda une C con 1."""
+    W, H = 46, 20
+
+    def __init__(self, x, y, rot=0):
+        super().__init__("interruptor", x, y, rot)
+        self.pines = {"1": (8, self.H + 9), "C": (23, self.H + 9), "2": (38, self.H + 9)}
+
+    def contenido(self):
+        W, H = self.W, self.H
+        s = [_pata((x, H), (x, H + 9)) for x in (8, 23, 38)]
+        s += [f'<rect x="0" y="0" width="{W}" height="{H}" rx="1.5" fill="#cfd2d6" stroke="#7d838a" stroke-width="0.9"/>',
+              f'<rect x="7" y="6" width="32" height="8" rx="1" fill="#2b2b2b"/>',
+              f'<rect x="9" y="-6" width="10" height="13" rx="1.5" fill="#3a3a3a" stroke="#111" stroke-width="0.7"/>']
+        return "".join(s)
+
+
 class Resistencia(Pieza):
     """Resistencia de patas largas entre dos agujeros. Colores: lista de bandas."""
 
@@ -652,6 +807,27 @@ class Resistencia(Pieza):
             px = ax + (bx - ax) * self.centro
             py = ay + (by - ay) * self.centro
             g += _texto(px, py - 7, self.etiqueta, 6.5, "#333", "middle")
+        return g
+
+
+class Diodo(Pieza):
+    """Diodo de patas largas (1N4007) del ánodo a al cátodo b; la banda va del lado b."""
+
+    def __init__(self, a, b, centro=0.5, etiqueta=""):
+        super().__init__("diodo", 0, 0)
+        self.a, self.b, self.centro, self.etiqueta = a, b, centro, etiqueta
+
+    def svg(self):
+        (ax, ay), (bx, by) = self.a, self.b
+        ang = math.degrees(math.atan2(by - ay, bx - ax))
+        largo = math.hypot(bx - ax, by - ay)
+        c, L = largo * self.centro, 22
+        cuerpo = [f'<line x1="0" y1="0" x2="{largo:.1f}" y2="0" stroke="#8a8a8a" stroke-width="1.6" stroke-linecap="round"/>',
+                  f'<rect x="{c - L / 2:.1f}" y="-4" width="{L}" height="8" rx="1.5" fill="#1d1d1d"/>',
+                  f'<rect x="{c + L / 2 - 6:.1f}" y="-4" width="3" height="8" fill="#cfcfcf"/>']
+        g = f'<g transform="translate({ax:.1f} {ay:.1f}) rotate({ang:.2f})">{"".join(cuerpo)}</g>'
+        if self.etiqueta:
+            g += _texto(ax + (bx - ax) * self.centro, ay + (by - ay) * self.centro - 7, self.etiqueta, 6.5, "#333", "middle")
         return g
 
 
