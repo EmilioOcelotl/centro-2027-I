@@ -1,7 +1,7 @@
 """
 Equipo 1 · sensor SEN0626 y dos servos.
 
-Arduino Nano + sensor SEN0626 (I2C) + dos servos SG90 (X y Y),
+Arduino Nano + sensor SEN0626 (I2C) + dos servos SG90 (ojo y párpado),
 alimentados por una LiPo de 1500 mAh con el módulo TP4056 + boost a 5 V.
 
     python3 diagrama.py      → diagrama.svg y diagrama.png en esta carpeta
@@ -36,8 +36,8 @@ ax, ay = n["D12"]
 bx, by = bb["5H"]
 n.x, n.y = bx - ax, by - ay
 
-sy = servo("servo Y", 439.8, 120, rot=90)     # izquierda: arriba/abajo → D10
-sx = servo("servo X", 545.0, 120, rot=90)     # derecha: izquierda/derecha → D9
+sy = servo("párpado", 439.8, 120, rot=90)     # izquierda: párpado → D10
+sx = servo("ojo", 545.0, 120, rot=90)         # derecha: ojo, sigue a la persona → D9
 
 cap = Capacitor(552, 190,
                 pos=[(572.8, 250), (568.9, 260)],
@@ -73,13 +73,13 @@ d.cable("negro", bb["3Y"], (291, 270), (291, 440), bb["3X"])
 d.cable("rojo", bb["16A"], (463.9, 444), bb["17W"])
 d.cable("negro", bb["18A"], bb["19X"])
 
-# servo Y (izquierda) → D10
+# párpado (izquierda) → D10
 x, y = sy["SEÑAL"]
 d.cable("naranja", (x, y), (375.2, 280), bb["7J"])
 d.cable("rojo", sy["V"], (sy["V"][0], 250), bb["7Z"])
 d.cable("cafe", sy["GND"], (343.9, 248), (343.9, 263), bb["5Y"])
 
-# servo X (derecha) → D9, pasa por encima del riel
+# ojo (derecha) → D9, pasa por encima del riel
 x, y = sx["SEÑAL"]
 d.cable("naranja", (x, y), (x, 287), (385.2, 287), bb["8J"])
 d.cable("rojo", sx["V"], (sx["V"][0], 250), bb["18Z"])
@@ -94,8 +94,8 @@ d.cable("rojo", bb["16C"], (520.2, 390), (520.2, 495), (vcc[0], 495), vcc)     #
 
 # ── rótulos ──────────────────────────────────────────────────────────────────
 
-d.nota(sy.x - 46, 108, "servo Y · D10", 8.5, "#222", "middle", "bold")
-d.nota(sx.x - 46, 108, "servo X · D9", 8.5, "#222", "middle", "bold")
+d.nota(sy.x - 46, 108, "párpado · D10", 8.5, "#222", "middle", "bold")
+d.nota(sx.x - 46, 108, "ojo · D9", 8.5, "#222", "middle", "bold")
 d.nota(pila.x + 75, 652, "batería que ya tienen", 8, "#444", "middle")
 d.nota(boost.x + 45, 645, "TP4056 + boost (HW-357)", 8.5, "#222", "middle", "bold")
 d.nota(boost.x + 45, 658, "medir 5.0 V en OUT", 8, "#c0392b", "middle", "bold")
